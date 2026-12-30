@@ -16,7 +16,15 @@ const stockInSchema = Joi.object({
   notes: Joi.string().trim().max(500).allow('', null),
 });
 
+const stockOutSchema = Joi.object({
+  warehouse_id: Joi.string().uuid().required(),
+  product_id: Joi.string().uuid().required(),
+  quantity: Joi.number().positive().precision(4).required(),
+  notes: Joi.string().trim().max(500).allow('', null),
+});
+
 module.exports = {
   openingStockSchema,
   stockInSchema,
+  stockOutSchema,
 };
