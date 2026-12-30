@@ -7,6 +7,8 @@ const createProductSchema = Joi.object({
   unit_price: Joi.number().min(0).precision(2).required(),
   tax_rate: Joi.number().min(0).max(100).precision(2).default(0),
   unit: Joi.string().trim().max(20).default('pcs'),
+  track_inventory: Joi.boolean().default(false),
+  low_stock_threshold: Joi.number().min(0).precision(4).default(0),
 });
 
 const updateProductSchema = Joi.object({
@@ -16,6 +18,8 @@ const updateProductSchema = Joi.object({
   unit_price: Joi.number().min(0).precision(2),
   tax_rate: Joi.number().min(0).max(100).precision(2),
   unit: Joi.string().trim().max(20),
+  track_inventory: Joi.boolean(),
+  low_stock_threshold: Joi.number().min(0).precision(4),
 }).min(1);
 
 module.exports = { createProductSchema, updateProductSchema };
