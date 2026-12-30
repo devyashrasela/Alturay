@@ -1,5 +1,5 @@
 const { Op } = require('sequelize');
-const { Product, Warehouse, StockLevel, StockMovement, User } = require('../models');
+const { Product, Warehouse, StockLevel, StockMovement, StockTransfer, User } = require('../models');
 const { toScaled, fromScaled } = require('../services/stockService');
 
 exports.getLowStock = async (req, res, next) => {
@@ -163,6 +163,121 @@ exports.getMovementHistory = async (req, res, next) => {
         limit: parsedLimit,
         total: count,
         totalPages: Math.ceil(count / parsedLimit) || 1,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+exports.getInventorySummary = async (req, res, next) => {
+  try {
+    const [warehouses, trackedProducts, stockLevels, inTransitCount] = await Promise.all([
+      Warehouse.findAll({
+        where: { business_id: req.businessId },
+        attributes: ['id', 'name', 'code', 'is_default', 'is_active'],
+        order: [['is_default', 'DESC'], ['name', 'ASC']],
+      }),
+      Product.findAll({
+        where: { business_id: req.businessId, track_inventory: true, is_active: true },
+        attributes: ['id', 'name', 'sku', 'unit', 'low_stock_threshold'],
+        order: [['name', 'ASC']],
+      }),
+      StockLevel.findAll({
+        where: { business_id: req.businessId },
+      }),
+      StockTransfer.count({
+        where: {
+          business_id: req.businessId,
+          status: { [Op.in]: ['in_transit', 'partially_received'] },
+        },
+      }),
+    ]);
+
+    const trackedIds = new Set(trackedProducts.map((p) => p.id));
+    const levelMap = new Map(
+      stockLevels.map((l) => [`${l.warehouse_id}:${l.product_id}`, l])
+    );
+
+    let totalQtyScaled = 0;
+    let totalResScaled = 0;
+    const warehouseStats = new Map();
+
+    for (const wh of warehouses) {
+      warehouseStats.set(wh.id, {
+        warehouse_id: wh.id,
+        name: wh.name,
+        code: wh.code,
+        is_default: wh.is_default,
+        is_active: wh.is_active,
+        product_count: 0,
+        qtyScaled: 0,
+        resScaled: 0,
+      });
+    }
+
+    for (const lvl of stockLevels) {
+      if (!trackedIds.has(lvl.product_id)) continue;
+      const q = toScaled(lvl.quantity);
+      const r = toScaled(lvl.reserved_quantity);
+      totalQtyScaled += q;
+      totalResScaled += r;
+
+      const ws = warehouseStats.get(lvl.warehouse_id);
+      if (ws) {
+        if (q > 0 || r > 0) ws.product_count += 1;
+        ws.qtyScaled += q;
+        ws.resScaled += r;
+      }
+    }
+
+    const activeWarehouses = warehouses.filter((w) => w.is_active);
+    const lowStockProducts = [];
+    for (const product of trackedProducts) {
+      const thresholdScaled = toScaled(product.low_stock_threshold || 0);
+      let prodAvailScaled = 0;
+      for (const wh of activeWarehouses) {
+        const lvl = levelMap.get(`${wh.id}:${product.id}`);
+        if (lvl) {
+          prodAvailScaled += toScaled(lvl.quantity) - toScaled(lvl.reserved_quantity);
+        }
+      }
+      if (prodAvailScaled <= thresholdScaled) {
+        lowStockProducts.push({
+          id: product.id,
+          name: product.name,
+          sku: product.sku,
+          unit: product.unit,
+          available_quantity: fromScaled(prodAvailScaled),
+          low_stock_threshold: fromScaled(thresholdScaled),
+        });
+      }
+    }
+
+    const warehouseSummary = [...warehouseStats.values()].map((ws) => ({
+      warehouse_id: ws.warehouse_id,
+      name: ws.name,
+      code: ws.code,
+      is_default: ws.is_default,
+      is_active: ws.is_active,
+      product_count: ws.product_count,
+      total_quantity: fromScaled(ws.qtyScaled),
+      total_reserved_quantity: fromScaled(ws.resScaled),
+      total_available_quantity: fromScaled(ws.qtyScaled - ws.resScaled),
+    }));
+
+    return res.json({
+      success: true,
+      data: {
+        total_tracked_products: trackedProducts.length,
+        active_warehouses_count: activeWarehouses.length,
+        in_transit_transfers_count: inTransitCount,
+        total_quantity: fromScaled(totalQtyScaled),
+        total_reserved_quantity: fromScaled(totalResScaled),
+        total_available_quantity: fromScaled(totalQtyScaled - totalResScaled),
+        low_stock_count: lowStockProducts.length,
+        low_stock_products: lowStockProducts.slice(0, 10),
+        warehouses: warehouseSummary,
       },
     });
   } catch (error) {

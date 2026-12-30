@@ -4,5 +4,6 @@ const { requirePermission } = require('../middlewares/requirePermission');
 
 router.get('/low-stock', requirePermission('inventory.view'), inventoryReportController.getLowStock);
 router.get('/movements', requirePermission('inventory.view'), inventoryReportController.getMovementHistory);
+router.get('/summary', requirePermission('inventory.view'), inventoryReportController.getInventorySummary);
 
 module.exports = router;
