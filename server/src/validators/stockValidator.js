@@ -23,8 +23,17 @@ const stockOutSchema = Joi.object({
   notes: Joi.string().trim().max(500).allow('', null),
 });
 
+const stockAdjustmentSchema = Joi.object({
+  warehouse_id: Joi.string().uuid().required(),
+  product_id: Joi.string().uuid().required(),
+  quantity: Joi.number().invalid(0).precision(4).required()
+    .messages({ 'any.invalid': 'Adjustment quantity cannot be zero.' }),
+  reason: Joi.string().trim().min(1).max(500).required(),
+});
+
 module.exports = {
   openingStockSchema,
   stockInSchema,
   stockOutSchema,
+  stockAdjustmentSchema,
 };

@@ -321,6 +321,39 @@ async function recordStockOut({
   });
 }
 
+async function recordStockAdjustment({
+  businessId,
+  warehouseId,
+  productId,
+  quantity,
+  reason,
+  userId = null,
+  transaction = null,
+}) {
+  const deltaScaled = toScaled(quantity);
+  if (deltaScaled === 0) {
+    throw createAppError(400, 'INVALID_QUANTITY', 'Adjustment quantity cannot be zero.');
+  }
+  const trimmedReason = typeof reason === 'string' ? reason.trim() : '';
+  if (!trimmedReason) {
+    throw createAppError(400, 'REASON_REQUIRED', 'Adjustment reason is required.');
+  }
+
+  return applyStockMovement({
+    businessId,
+    warehouseId,
+    productId,
+    movementType: 'adjustment',
+    deltaQuantity: fromScaled(deltaScaled),
+    notes: trimmedReason,
+    referenceType: 'adjustment',
+    referenceId: null,
+    userId,
+    allowNegativeAvailable: false,
+    transaction,
+  });
+}
+
 module.exports = {
   toScaled,
   fromScaled,
@@ -331,4 +364,5 @@ module.exports = {
   applyStockMovement,
   recordStockIn,
   recordStockOut,
+  recordStockAdjustment,
 };
