@@ -1,5 +1,5 @@
 const { sequelize, Warehouse, Product, StockLevel, StockTransfer, StockTransferItem } = require('../models');
-const { toScaled, fromScaled, createAppError } = require('./stockService');
+const { toScaled, fromScaled, createAppError, applyStockMovement } = require('./stockService');
 
 async function createTransfer({
   businessId,
@@ -116,6 +116,74 @@ async function createTransfer({
   });
 }
 
+async function dispatchTransfer({ businessId, transferId, userId = null }) {
+  return sequelize.transaction(async (t) => {
+    const transfer = await StockTransfer.findOne({
+      where: { id: transferId, business_id: businessId },
+      transaction: t,
+      lock: t.LOCK.UPDATE,
+    });
+
+    if (!transfer) {
+      throw createAppError(404, 'NOT_FOUND', 'Stock transfer not found.');
+    }
+
+    if (transfer.status === 'in_transit') {
+      return { transfer, idempotent: true };
+    }
+
+    if (transfer.status !== 'draft') {
+      throw createAppError(
+        400,
+        'INVALID_TRANSITION',
+        `Cannot dispatch a transfer with status '${transfer.status}'.`
+      );
+    }
+
+    const destWh = await Warehouse.findOne({
+      where: { id: transfer.destination_warehouse_id, business_id: businessId },
+      transaction: t,
+    });
+    if (!destWh || !destWh.is_active) {
+      throw createAppError(400, 'INACTIVE_WAREHOUSE', 'Destination warehouse is inactive.');
+    }
+
+    const items = await StockTransferItem.findAll({
+      where: { transfer_id: transfer.id },
+      order: [['product_id', 'ASC']],
+      transaction: t,
+      lock: t.LOCK.UPDATE,
+    });
+
+    for (const item of items) {
+      await applyStockMovement({
+        businessId,
+        warehouseId: transfer.source_warehouse_id,
+        productId: item.product_id,
+        movementType: 'transfer_out',
+        deltaQuantity: -fromScaled(toScaled(item.quantity)),
+        notes: transfer.notes || null,
+        referenceType: 'stock_transfer',
+        referenceId: transfer.id,
+        userId,
+        allowNegativeAvailable: false,
+        transaction: t,
+      });
+    }
+
+    await transfer.update(
+      {
+        status: 'in_transit',
+        dispatched_at: new Date(),
+      },
+      { transaction: t }
+    );
+
+    return { transfer, idempotent: false };
+  });
+}
+
 module.exports = {
   createTransfer,
+  dispatchTransfer,
 };
