@@ -320,8 +320,143 @@ async function receiveTransfer({ businessId, transferId, items = null, notes = n
   });
 }
 
+async function cancelTransfer({ businessId, transferId, reason = null, userId = null }) {
+  return sequelize.transaction(async (t) => {
+    const transfer = await StockTransfer.findOne({
+      where: { id: transferId, business_id: businessId },
+      transaction: t,
+      lock: t.LOCK.UPDATE,
+    });
+
+    if (!transfer) {
+      throw createAppError(404, 'NOT_FOUND', 'Stock transfer not found.');
+    }
+
+    if (transfer.status === 'cancelled') {
+      return { transfer, idempotent: true };
+    }
+
+    if (transfer.status === 'completed') {
+      throw createAppError(400, 'INVALID_TRANSITION', 'Completed transfers cannot be cancelled.');
+    }
+
+    if (['in_transit', 'partially_received'].includes(transfer.status)) {
+      const dbItems = await StockTransferItem.findAll({
+        where: { transfer_id: transfer.id },
+        order: [['product_id', 'ASC']],
+        transaction: t,
+        lock: t.LOCK.UPDATE,
+      });
+
+      const cancelNote = reason && reason.trim()
+        ? `Transfer cancelled: ${reason.trim()}`
+        : 'Transfer cancelled (in-transit stock returned)';
+
+      for (const dbItem of dbItems) {
+        const remScaled =
+          toScaled(dbItem.quantity) - toScaled(dbItem.received_quantity) - toScaled(dbItem.damaged_quantity);
+        if (remScaled > 0) {
+          await applyStockMovement({
+            businessId,
+            warehouseId: transfer.source_warehouse_id,
+            productId: dbItem.product_id,
+            movementType: 'transfer_in',
+            deltaQuantity: fromScaled(remScaled),
+            notes: cancelNote,
+            referenceType: 'stock_transfer_cancel',
+            referenceId: transfer.id,
+            userId,
+            requireActiveWarehouse: false,
+            transaction: t,
+          });
+        }
+      }
+    }
+
+    const updatedNotes = reason && reason.trim()
+      ? (transfer.notes ? `${transfer.notes}\nCancelled: ${reason.trim()}` : `Cancelled: ${reason.trim()}`)
+      : transfer.notes;
+
+    await transfer.update(
+      {
+        status: 'cancelled',
+        notes: updatedNotes,
+      },
+      { transaction: t }
+    );
+
+    return { transfer, idempotent: false };
+  });
+}
+
+async function resolveTransferDiscrepancy({ businessId, transferId, reason, userId = null }) {
+  const trimmedReason = typeof reason === 'string' ? reason.trim() : '';
+  if (!trimmedReason) {
+    throw createAppError(400, 'REASON_REQUIRED', 'Discrepancy reason is required.');
+  }
+
+  return sequelize.transaction(async (t) => {
+    const transfer = await StockTransfer.findOne({
+      where: { id: transferId, business_id: businessId },
+      transaction: t,
+      lock: t.LOCK.UPDATE,
+    });
+
+    if (!transfer) {
+      throw createAppError(404, 'NOT_FOUND', 'Stock transfer not found.');
+    }
+
+    if (!['in_transit', 'partially_received'].includes(transfer.status)) {
+      throw createAppError(
+        400,
+        'INVALID_TRANSITION',
+        `Cannot resolve discrepancies for a transfer with status '${transfer.status}'.`
+      );
+    }
+
+    const dbItems = await StockTransferItem.findAll({
+      where: { transfer_id: transfer.id },
+      order: [['product_id', 'ASC']],
+      transaction: t,
+      lock: t.LOCK.UPDATE,
+    });
+
+    let resolvedCount = 0;
+    for (const dbItem of dbItems) {
+      const remScaled =
+        toScaled(dbItem.quantity) - toScaled(dbItem.received_quantity) - toScaled(dbItem.damaged_quantity);
+      if (remScaled > 0) {
+        const nextDamaged = fromScaled(toScaled(dbItem.damaged_quantity) + remScaled);
+        await dbItem.update({ damaged_quantity: nextDamaged }, { transaction: t });
+        resolvedCount += 1;
+      }
+    }
+
+    if (resolvedCount === 0) {
+      throw createAppError(400, 'NO_DISCREPANCY', 'No unreceived quantities remain on this transfer.');
+    }
+
+    const updatedNotes = transfer.notes
+      ? `${transfer.notes}\nDiscrepancy (${userId || 'system'}): ${trimmedReason}`
+      : `Discrepancy: ${trimmedReason}`;
+
+    await transfer.update(
+      {
+        status: 'completed',
+        completed_at: new Date(),
+        notes: updatedNotes,
+      },
+      { transaction: t }
+    );
+
+    return { transfer };
+  });
+}
+
 module.exports = {
   createTransfer,
   dispatchTransfer,
   receiveTransfer,
+  cancelTransfer,
+  resolveTransferDiscrepancy,
 };
