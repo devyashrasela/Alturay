@@ -15,6 +15,10 @@ module.exports = (sequelize) => {
       type: DataTypes.UUID,
       allowNull: true,
     },
+    warehouse_id: {
+      type: DataTypes.UUID,
+      allowNull: true,
+    },
     invoice_number: {
       type: DataTypes.STRING(30),
       allowNull: false,
