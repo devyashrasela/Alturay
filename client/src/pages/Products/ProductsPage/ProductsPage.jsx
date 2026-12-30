@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
 import { useLocation, useOutletContext } from 'react-router-dom';
 import {
@@ -7,6 +7,7 @@ import {
   useUpdateProductMutation,
   useDeleteProductMutation,
 } from '../../../store/api/productApi';
+import { useGetStockQuery } from '../../../store/api/inventoryApi';
 import { addToast, openDock, closeDock, updateDockData } from '../../../store/slices/uiSlice';
 import { usePermissions } from '../../../hooks/usePermissions';
 import Icon from '../../../components/ui/Icon/Icon';
@@ -26,6 +27,8 @@ const EMPTY_FORM = {
   unit_price: '',
   tax_rate: '0',
   unit: 'pcs',
+  track_inventory: false,
+  low_stock_threshold: '0',
 };
 
 export default function ProductsPage() {
@@ -39,6 +42,7 @@ export default function ProductsPage() {
   const canCreate = can('product.create');
   const canUpdate = can('product.update');
   const canDelete = can('product.delete');
+  const canViewInventory = can('inventory.view');
 
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
@@ -51,6 +55,18 @@ export default function ProductsPage() {
     { businessId: activeBusinessId, page, search },
     { skip: !activeBusinessId }
   );
+  const { data: stockData } = useGetStockQuery(
+    { businessId: activeBusinessId, limit: 200 },
+    { skip: !activeBusinessId || !canViewInventory }
+  );
+  const stockByProductId = useMemo(() => {
+    const map = new Map();
+    const list = stockData?.data?.stock || [];
+    for (const item of list) {
+      if (item?.product?.id) map.set(item.product.id, item);
+    }
+    return map;
+  }, [stockData]);
   const [createProduct, { isLoading: creating }] = useCreateProductMutation();
   const [updateProduct, { isLoading: updating }] = useUpdateProductMutation();
   const [deleteProductMutation, { isLoading: deleting }] = useDeleteProductMutation();
@@ -85,6 +101,8 @@ export default function ProductsPage() {
       unit_price: p.unit_price,
       tax_rate: p.tax_rate,
       unit: p.unit || 'pcs',
+      track_inventory: Boolean(p.track_inventory),
+      low_stock_threshold: p.low_stock_threshold ?? '0',
     });
     setShowModal(true);
   }, []);
@@ -116,19 +134,24 @@ export default function ProductsPage() {
 
   const handleSave = async (e) => {
     e.preventDefault();
+    const payload = {
+      ...form,
+      track_inventory: Boolean(form.track_inventory),
+      low_stock_threshold: form.track_inventory ? (parseFloat(form.low_stock_threshold) || 0) : 0,
+    };
     try {
       if (editProduct) {
         const result = await updateProduct({
           businessId: activeBusinessId,
           productId: editProduct.id,
-          ...form,
+          ...payload,
         }).unwrap();
         if (editProduct.id === selectedProductId && result?.data?.product) {
           dispatch(updateDockData({ ...result.data.product, business: activeBusiness }));
         }
         dispatch(addToast({ type: 'success', message: 'Product updated.' }));
       } else {
-        await createProduct({ businessId: activeBusinessId, ...form }).unwrap();
+        await createProduct({ businessId: activeBusinessId, ...payload }).unwrap();
         dispatch(addToast({ type: 'success', message: 'Product created.' }));
       }
       setShowModal(false);
@@ -197,9 +220,27 @@ export default function ProductsPage() {
     {
       key: 'tax_rate',
       header: 'Tax %',
-      width: canUpdate || canDelete ? '12%' : '24%',
+      width: '10%',
       tax: true,
       render: (p) => `${p.tax_rate}%`,
+    },
+    {
+      key: 'stock',
+      header: 'Stock',
+      width: canUpdate || canDelete ? '14%' : '26%',
+      render: (p) => {
+        if (!p.track_inventory) {
+          return <span className="products-stock-muted">Untracked</span>;
+        }
+        const entry = stockByProductId.get(p.id);
+        const avail = entry ? entry.available_quantity : 0;
+        const low = entry ? entry.is_low_stock : avail <= Number(p.low_stock_threshold || 0);
+        return (
+          <span className={`products-stock-pill ${low ? 'is-low' : 'is-ok'}`}>
+            {avail} {p.unit || 'pcs'}
+          </span>
+        );
+      },
     },
     ...(canUpdate || canDelete
       ? [
@@ -384,6 +425,37 @@ export default function ProductsPage() {
               onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
             />
           </FormField>
+          <div className="products-inventory-box">
+            <label className="products-inventory-toggle">
+              <input
+                type="checkbox"
+                checked={Boolean(form.track_inventory)}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, track_inventory: e.target.checked }))
+                }
+              />
+              <span>Track inventory for this product</span>
+            </label>
+            {form.track_inventory && (
+              <FormField
+                label="Low-stock threshold"
+                helper="Alert when available quantity falls at or below this level"
+              >
+                <InputField
+                  id="p-threshold"
+                  type="number"
+                  min="0"
+                  step="any"
+                  name="low_stock_threshold"
+                  placeholder="0"
+                  value={form.low_stock_threshold}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, low_stock_threshold: e.target.value }))
+                  }
+                />
+              </FormField>
+            )}
+          </div>
         </div>
       </Modal>
 
