@@ -33,6 +33,8 @@ const InvoiceItem = require('./InvoiceItem')(sequelize);
 const Warehouse = require('./Warehouse')(sequelize);
 const StockLevel = require('./StockLevel')(sequelize);
 const StockMovement = require('./StockMovement')(sequelize);
+const StockTransfer = require('./StockTransfer')(sequelize);
+const StockTransferItem = require('./StockTransferItem')(sequelize);
 
 // Define associations
 // User <-> Business (many-to-many through BusinessMember)
@@ -88,6 +90,25 @@ StockMovement.belongsTo(Product, { foreignKey: 'product_id', as: 'product' });
 User.hasMany(StockMovement, { foreignKey: 'created_by', as: 'stockMovements' });
 StockMovement.belongsTo(User, { foreignKey: 'created_by', as: 'creator' });
 
+// StockTransfer associations
+Business.hasMany(StockTransfer, { foreignKey: 'business_id', as: 'stockTransfers' });
+StockTransfer.belongsTo(Business, { foreignKey: 'business_id', as: 'business' });
+
+Warehouse.hasMany(StockTransfer, { foreignKey: 'source_warehouse_id', as: 'outgoingTransfers' });
+StockTransfer.belongsTo(Warehouse, { foreignKey: 'source_warehouse_id', as: 'sourceWarehouse' });
+
+Warehouse.hasMany(StockTransfer, { foreignKey: 'destination_warehouse_id', as: 'incomingTransfers' });
+StockTransfer.belongsTo(Warehouse, { foreignKey: 'destination_warehouse_id', as: 'destinationWarehouse' });
+
+User.hasMany(StockTransfer, { foreignKey: 'created_by', as: 'createdTransfers' });
+StockTransfer.belongsTo(User, { foreignKey: 'created_by', as: 'creator' });
+
+StockTransfer.hasMany(StockTransferItem, { foreignKey: 'transfer_id', as: 'items' });
+StockTransferItem.belongsTo(StockTransfer, { foreignKey: 'transfer_id', as: 'transfer' });
+
+Product.hasMany(StockTransferItem, { foreignKey: 'product_id', as: 'transferItems' });
+StockTransferItem.belongsTo(Product, { foreignKey: 'product_id', as: 'product' });
+
 // Customer -> Invoices
 Customer.hasMany(Invoice, { foreignKey: 'customer_id', as: 'invoices' });
 Invoice.belongsTo(Customer, { foreignKey: 'customer_id', as: 'customer' });
@@ -117,4 +138,6 @@ module.exports = {
   Warehouse,
   StockLevel,
   StockMovement,
+  StockTransfer,
+  StockTransferItem,
 };
