@@ -417,7 +417,7 @@ export default function CreateInvoicePage() {
           item_name: item.item_name,
           description: item.description?.trim() || null,
           unit_price: parseFloat(item.unit_price) || 0,
-          quantity: parseInt(item.quantity, 10) || 1,
+          quantity: parseFloat(item.quantity) || 0,
           tax_rate: parseFloat(item.tax_rate) || 0,
           item_discount_amount: parseFloat(item.item_discount_amount) || 0,
           item_discount_percent: parseFloat(item.item_discount_percent) || 0,
@@ -785,7 +785,8 @@ export default function CreateInvoicePage() {
                     <InputField
                       type="number"
                       aria-label="Quantity"
-                      min="1"
+                      min="0.0001"
+                      step="any"
                       value={item.quantity}
                       onChange={setItemField(i, 'quantity')}
                       style={{ height: 36, fontSize: 13 }}

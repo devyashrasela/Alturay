@@ -169,7 +169,7 @@ const render = (doc, invoice, business, ctx = {}) => {
 
     x += colW.item;
     doc.font(FONT.regular).fontSize(9.5).fillColor('#1F2937');
-    doc.text(String(item.quantity), x, rowY, { width: colW.qty, align: 'center' }); x += colW.qty;
+    doc.text(String(Number(item.quantity)), x, rowY, { width: colW.qty, align: 'center' }); x += colW.qty;
     doc.text(moneyFmt(item.unit_price, cur), x, rowY, { width: colW.price, align: 'right' }); x += colW.price;
     doc.font(FONT.bold).text(moneyFmt(item.line_total, cur), x, rowY, { width: colW.total, align: 'right' });
 

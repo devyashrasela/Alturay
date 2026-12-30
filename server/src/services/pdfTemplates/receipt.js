@@ -91,7 +91,7 @@ const render = (doc, invoice, business) => {
     if (it.description) {
       text(`  ${it.description}`, { size: L.small });
     }
-    row(`${n(it.unit_price)} x ${it.quantity}`, n(it.line_total), { size: L.small });
+    row(`${n(it.unit_price)} x ${Number(it.quantity)}`, n(it.line_total), { size: L.small });
     if (disc > 0) row('  Discount', `-${n(disc)}`, { size: L.small });
     doc.y += 3;
   }

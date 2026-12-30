@@ -5,7 +5,9 @@ export const calculateInvoiceTotals = (items = [], invoiceDiscount = {}) => {
   let taxTotal = 0;
 
   const calculatedItems = items.map((item) => {
-    const lineSubtotal = parseFloat(item.unit_price || 0) * parseInt(item.quantity || 1);
+    const unitPrice = Number(item.unit_price || 0);
+    const quantity = Number(item.quantity || 0);
+    const lineSubtotal = Math.round(unitPrice * quantity * 1000000) / 1000000;
     const itemDiscAmt = parseFloat(item.item_discount_amount || 0);
     const itemDiscPct = parseFloat(item.item_discount_percent || 0);
     const lineAfterDiscount = lineSubtotal - itemDiscAmt - (lineSubtotal * itemDiscPct / 100);

@@ -123,8 +123,9 @@ const render = (doc, invoice, business) => {
     const rowY = doc.y;
     doc.font(FONT.regular).fontSize(9.5).fillColor('#1F2937');
 
-    const descText = item.quantity > 1
-      ? `${item.item_name}  (${item.quantity} × ${moneyFmt(item.unit_price, cur)})`
+    const qty = Number(item.quantity);
+    const descText = qty !== 1
+      ? `${item.item_name}  (${qty} × ${moneyFmt(item.unit_price, cur)})`
       : item.item_name;
 
     doc.text(descText, contentLeft + 12, rowY, { width: pageWidth * 0.65 });

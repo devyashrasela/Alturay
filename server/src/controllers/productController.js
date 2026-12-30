@@ -27,6 +27,8 @@ exports.list = async (req, res, next) => {
         'tax_rate',
         'unit',
         'is_active',
+        'track_inventory',
+        'low_stock_threshold',
         'created_at',
       ],
       limit: parsedLimit,
