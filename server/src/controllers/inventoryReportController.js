@@ -1,6 +1,7 @@
 const { Op } = require('sequelize');
 const { Product, Warehouse, StockLevel, StockMovement, StockTransfer, User } = require('../models');
 const { toScaled, fromScaled } = require('../services/stockService');
+const { calculateWeightedAverageValuation } = require('../services/inventoryValuationService');
 
 exports.getLowStock = async (req, res, next) => {
   try {
@@ -279,6 +280,37 @@ exports.getInventorySummary = async (req, res, next) => {
         low_stock_products: lowStockProducts.slice(0, 10),
         warehouses: warehouseSummary,
       },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+exports.getInventoryValuation = async (req, res, next) => {
+  try {
+    const { warehouse_id } = req.query;
+
+    if (warehouse_id) {
+      const wh = await Warehouse.findOne({
+        where: { id: warehouse_id, business_id: req.businessId },
+        attributes: ['id'],
+      });
+      if (!wh) {
+        return res.status(404).json({
+          success: false,
+          error: { code: 'WAREHOUSE_NOT_FOUND', message: 'Warehouse not found in this business.' },
+        });
+      }
+    }
+
+    const valuation = await calculateWeightedAverageValuation({
+      businessId: req.businessId,
+      warehouseId: warehouse_id || null,
+    });
+
+    return res.json({
+      success: true,
+      data: valuation,
     });
   } catch (error) {
     next(error);
