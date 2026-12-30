@@ -31,6 +31,8 @@ const Customer = require('./Customer')(sequelize);
 const Invoice = require('./Invoice')(sequelize);
 const InvoiceItem = require('./InvoiceItem')(sequelize);
 const Warehouse = require('./Warehouse')(sequelize);
+const StockLevel = require('./StockLevel')(sequelize);
+const StockMovement = require('./StockMovement')(sequelize);
 
 // Define associations
 // User <-> Business (many-to-many through BusinessMember)
@@ -63,6 +65,29 @@ Warehouse.belongsTo(Business, { foreignKey: 'business_id', as: 'business' });
 Warehouse.hasMany(Invoice, { foreignKey: 'warehouse_id', as: 'invoices' });
 Invoice.belongsTo(Warehouse, { foreignKey: 'warehouse_id', as: 'warehouse' });
 
+// StockLevel associations
+Business.hasMany(StockLevel, { foreignKey: 'business_id', as: 'stockLevels' });
+StockLevel.belongsTo(Business, { foreignKey: 'business_id', as: 'business' });
+
+Warehouse.hasMany(StockLevel, { foreignKey: 'warehouse_id', as: 'stockLevels' });
+StockLevel.belongsTo(Warehouse, { foreignKey: 'warehouse_id', as: 'warehouse' });
+
+Product.hasMany(StockLevel, { foreignKey: 'product_id', as: 'stockLevels' });
+StockLevel.belongsTo(Product, { foreignKey: 'product_id', as: 'product' });
+
+// StockMovement associations
+Business.hasMany(StockMovement, { foreignKey: 'business_id', as: 'stockMovements' });
+StockMovement.belongsTo(Business, { foreignKey: 'business_id', as: 'business' });
+
+Warehouse.hasMany(StockMovement, { foreignKey: 'warehouse_id', as: 'stockMovements' });
+StockMovement.belongsTo(Warehouse, { foreignKey: 'warehouse_id', as: 'warehouse' });
+
+Product.hasMany(StockMovement, { foreignKey: 'product_id', as: 'stockMovements' });
+StockMovement.belongsTo(Product, { foreignKey: 'product_id', as: 'product' });
+
+User.hasMany(StockMovement, { foreignKey: 'created_by', as: 'stockMovements' });
+StockMovement.belongsTo(User, { foreignKey: 'created_by', as: 'creator' });
+
 // Customer -> Invoices
 Customer.hasMany(Invoice, { foreignKey: 'customer_id', as: 'invoices' });
 Invoice.belongsTo(Customer, { foreignKey: 'customer_id', as: 'customer' });
@@ -90,4 +115,6 @@ module.exports = {
   Invoice,
   InvoiceItem,
   Warehouse,
+  StockLevel,
+  StockMovement,
 };
