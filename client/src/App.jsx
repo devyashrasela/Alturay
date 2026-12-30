@@ -18,6 +18,11 @@ const DashboardPage = lazy(() => import('./pages/Dashboard/DashboardPage/Dashboa
 const ProductsPage = lazy(() => import('./pages/Products/ProductsPage/ProductsPage'));
 const WarehousesPage = lazy(() => import('./pages/Inventory/WarehousesPage/WarehousesPage'));
 const StockOverviewPage = lazy(() => import('./pages/Inventory/StockOverviewPage/StockOverviewPage'));
+const StockOperationsPage = lazy(() => import('./pages/Inventory/StockOperationsPage/StockOperationsPage'));
+const StockAdjustmentsPage = lazy(() => import('./pages/Inventory/StockAdjustmentsPage/StockAdjustmentsPage'));
+const TransfersPage = lazy(() => import('./pages/Inventory/TransfersPage/TransfersPage'));
+const MovementHistoryPage = lazy(() => import('./pages/Inventory/MovementHistoryPage/MovementHistoryPage'));
+const InventoryReportsPage = lazy(() => import('./pages/Inventory/InventoryReportsPage/InventoryReportsPage'));
 const InvoicesPage = lazy(() => import('./pages/Invoices/InvoicesPage/InvoicesPage'));
 const CreateInvoicePage = lazy(() => import('./pages/Invoices/CreateInvoicePage/CreateInvoicePage'));
 const CustomersPage = lazy(() => import('./pages/Customers/CustomersPage/CustomersPage'));
@@ -96,6 +101,14 @@ function App() {
 
                 <Route element={<RequirePermission permission="inventory.view" />}>
                   <Route path="/inventory" element={<StockOverviewPage />} />
+                  <Route path="/inventory/transfers" element={<TransfersPage />} />
+                  <Route path="/inventory/movements" element={<MovementHistoryPage />} />
+                  <Route path="/inventory/reports" element={<InventoryReportsPage />} />
+                </Route>
+
+                <Route element={<RequirePermission permission="inventory.manage" />}>
+                  <Route path="/inventory/add-stock" element={<StockOperationsPage />} />
+                  <Route path="/inventory/adjustments" element={<StockAdjustmentsPage />} />
                 </Route>
 
                 <Route element={<RequirePermission permission="invoice.view" />}>
