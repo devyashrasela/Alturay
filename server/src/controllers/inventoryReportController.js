@@ -1,4 +1,5 @@
-const { Product, Warehouse, StockLevel } = require('../models');
+const { Op } = require('sequelize');
+const { Product, Warehouse, StockLevel, StockMovement, User } = require('../models');
 const { toScaled, fromScaled } = require('../services/stockService');
 
 exports.getLowStock = async (req, res, next) => {
@@ -90,6 +91,78 @@ exports.getLowStock = async (req, res, next) => {
         limit: parsedLimit,
         total,
         totalPages: Math.ceil(total / parsedLimit) || 1,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+exports.getMovementHistory = async (req, res, next) => {
+  try {
+    const {
+      product_id,
+      warehouse_id,
+      movement_type,
+      start_date,
+      end_date,
+      page = 1,
+      limit = 20,
+      sort_dir = 'DESC',
+    } = req.query;
+
+    const parsedLimit = Math.min(Math.max(parseInt(limit, 10) || 20, 1), 200);
+    const parsedPage = Math.max(parseInt(page, 10) || 1, 1);
+    const offset = (parsedPage - 1) * parsedLimit;
+    const direction = String(sort_dir).toUpperCase() === 'ASC' ? 'ASC' : 'DESC';
+
+    const where = { business_id: req.businessId };
+    if (product_id) where.product_id = product_id;
+    if (warehouse_id) where.warehouse_id = warehouse_id;
+    if (movement_type) where.movement_type = movement_type;
+
+    if (start_date || end_date) {
+      where.created_at = {};
+      if (start_date) {
+        const start = new Date(start_date);
+        if (!Number.isNaN(start.getTime())) {
+          where.created_at[Op.gte] = start;
+        }
+      }
+      if (end_date) {
+        const end = new Date(end_date);
+        if (!Number.isNaN(end.getTime())) {
+          if (/^\d{4}-\d{2}-\d{2}$/.test(String(end_date).trim())) {
+            end.setUTCHours(23, 59, 59, 999);
+          }
+          where.created_at[Op.lte] = end;
+        }
+      }
+      if (Object.getOwnPropertySymbols(where.created_at).length === 0) {
+        delete where.created_at;
+      }
+    }
+
+    const { count, rows } = await StockMovement.findAndCountAll({
+      where,
+      include: [
+        { model: Warehouse, as: 'warehouse', attributes: ['id', 'name', 'code'] },
+        { model: Product, as: 'product', attributes: ['id', 'name', 'sku', 'unit'] },
+        { model: User, as: 'creator', attributes: ['id', 'name', 'email'] },
+      ],
+      limit: parsedLimit,
+      offset,
+      order: [['created_at', direction]],
+    });
+
+    return res.json({
+      success: true,
+      data: { movements: rows },
+      meta: {
+        page: parsedPage,
+        limit: parsedLimit,
+        total: count,
+        totalPages: Math.ceil(count / parsedLimit) || 1,
       },
     });
   } catch (error) {
