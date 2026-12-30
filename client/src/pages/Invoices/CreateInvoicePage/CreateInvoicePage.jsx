@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Plus, Trash2, Truck } from 'lucide-react';
@@ -8,6 +8,8 @@ import {
   useGetInvoiceQuery,
 } from '../../../store/api/invoiceApi';
 import { useGetProductsQuery } from '../../../store/api/productApi';
+import { useGetWarehousesQuery } from '../../../store/api/warehouseApi';
+import { useGetWarehouseStockQuery } from '../../../store/api/inventoryApi';
 import { addToast } from '../../../store/slices/uiSlice';
 import { usePermissions } from '../../../hooks/usePermissions';
 import Card from '../../../components/ui/Card/Card';
@@ -91,7 +93,13 @@ export default function CreateInvoicePage() {
     { businessId: activeBusinessId, limit: 200 },
     { skip: !activeBusinessId }
   );
-  const products = productsData?.data?.products || [];
+  const products = useMemo(() => productsData?.data?.products || [], [productsData]);
+
+  const { data: warehousesData } = useGetWarehousesQuery(
+    { businessId: activeBusinessId, is_active: true, all: true },
+    { skip: !activeBusinessId }
+  );
+  const warehouses = useMemo(() => warehousesData?.data?.warehouses || [], [warehousesData]);
 
   const [selectedCustomer, setSelectedCustomer] = useState(null);
   const [customerError, setCustomerError] = useState('');
@@ -104,6 +112,7 @@ export default function CreateInvoicePage() {
   const [form, setForm] = useState({
     type: defaultType,
     customer_id: null,
+    warehouse_id: '',
     customer_name: '',
     customer_phone: '',
     customer_email: '',
@@ -181,6 +190,7 @@ export default function CreateInvoicePage() {
       setForm({
         type: existingInvoice.type || 'invoice',
         customer_id: existingInvoice.customer_id || null,
+        warehouse_id: existingInvoice.warehouse_id || '',
         customer_name: existingInvoice.customer_name || '',
         customer_phone: existingInvoice.customer_phone || '',
         customer_email: existingInvoice.customer_email || existingInvoice.customer?.email || '',
@@ -227,6 +237,27 @@ export default function CreateInvoicePage() {
       }
     }
   }, [existingInvoice, isEditMode, dispatch, navigate, can, currentUser]);
+
+  const activeWarehouseId = form.warehouse_id || (!isEditMode ? (warehouses.find((w) => w.is_default)?.id || warehouses[0]?.id || '') : '');
+
+  const { data: warehouseStockData } = useGetWarehouseStockQuery(
+    { businessId: activeBusinessId, warehouseId: activeWarehouseId, limit: 200 },
+    { skip: !activeBusinessId || !activeWarehouseId }
+  );
+
+  const productById = useMemo(
+    () => new Map(products.map((p) => [p.id, p])),
+    [products]
+  );
+
+  const availByProductId = useMemo(() => {
+    const map = new Map();
+    const list = warehouseStockData?.data?.stock || [];
+    for (const row of list) {
+      if (row?.product?.id) map.set(row.product.id, row.available_quantity);
+    }
+    return map;
+  }, [warehouseStockData]);
 
   const totals = calculateInvoiceTotals(items, {
     discount_amount: form.discount_amount,
@@ -389,6 +420,16 @@ export default function CreateInvoicePage() {
       dispatch(addToast({ type: 'error', message: 'Please fill in all item names and prices.' }));
       return;
     }
+    if (items.some((item) => !(parseFloat(item.quantity) > 0))) {
+      dispatch(addToast({ type: 'error', message: 'All item quantities must be greater than zero.' }));
+      return;
+    }
+
+    const hasTrackedItem = items.some((it) => it.product_id && productById.get(it.product_id)?.track_inventory);
+    if (hasTrackedItem && !activeWarehouseId) {
+      dispatch(addToast({ type: 'error', message: 'Select a warehouse for tracked inventory products.' }));
+      return;
+    }
 
     try {
       const hasShippingData = showShippingAddress && Object.values(form.shipping_address).some((v) => Boolean(v?.trim()));
@@ -397,6 +438,7 @@ export default function CreateInvoicePage() {
       const payload = {
         type: form.type,
         customer_id: form.customer_id || null,
+        warehouse_id: activeWarehouseId || null,
         customer_name: form.customer_name,
         customer_phone: form.customer_phone || null,
         customer_email: form.customer_email || null,
@@ -571,6 +613,22 @@ export default function CreateInvoicePage() {
               {!isBill ? 'Customer Details *' : 'Customer / Vendor Details'}
             </h3>
             <div className="form-stack">
+              <FormField label="Warehouse" htmlFor="inv-warehouse" helper="Required when issuing invoices with tracked inventory products.">
+                <select
+                  id="inv-warehouse"
+                  className="inv-warehouse-select"
+                  value={activeWarehouseId}
+                  onChange={(e) => setForm((f) => ({ ...f, warehouse_id: e.target.value }))}
+                >
+                  <option value="">None (no warehouse)</option>
+                  {warehouses.map((wh) => (
+                    <option key={wh.id} value={wh.id}>
+                      {wh.name} ({wh.code}){wh.is_default ? ' — Default' : ''}
+                    </option>
+                  ))}
+                </select>
+              </FormField>
+
               <FormField
                 label="Customer"
                 required={!isBill}
@@ -791,6 +849,18 @@ export default function CreateInvoicePage() {
                       onChange={setItemField(i, 'quantity')}
                       style={{ height: 36, fontSize: 13 }}
                     />
+                    {(() => {
+                      const prod = item.product_id ? productById.get(item.product_id) : null;
+                      if (!prod?.track_inventory || !activeWarehouseId) return null;
+                      const avail = availByProductId.get(prod.id) ?? 0;
+                      const qtyNum = parseFloat(item.quantity) || 0;
+                      const over = qtyNum > avail;
+                      return (
+                        <span className={`inv-stock-hint ${over ? 'is-over' : ''}`}>
+                          Avail: {avail} {prod.unit || 'pcs'}
+                        </span>
+                      );
+                    })()}
                   </div>
 
                   {/* 5. Disc % */}

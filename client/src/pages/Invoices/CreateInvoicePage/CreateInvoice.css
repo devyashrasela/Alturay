@@ -209,3 +209,26 @@
     flex: 1 1 auto;
   }
 }
+
+.inv-warehouse-select {
+  width: 100%;
+  height: 38px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--panel-2);
+  color: var(--text);
+  font-size: 13.5px;
+}
+
+.inv-stock-hint {
+  display: block;
+  margin-top: 3px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.inv-stock-hint.is-over {
+  color: var(--danger, #dc2626);
+  font-weight: 600;
+}
