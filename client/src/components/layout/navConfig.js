@@ -42,27 +42,28 @@ export const NAV_SECTIONS = [
         {
           label: 'Overview',
           items: [
-            { id: 'inv-dash', label: 'Overview', icon: 'gauge', path: '/inventory', soon: true },
+            { id: 'inv-dash', label: 'Overview', icon: 'gauge', path: '/inventory', perm: 'inventory.view', soon: true },
           ],
         },
         {
           label: 'Stock',
           items: [
-            { id: 'add-stock', label: 'Add stock', icon: 'plus', path: '/inventory/add-stock', soon: true },
-            { id: 'ship', label: 'Shipments', icon: 'truck', path: '/inventory/shipments', soon: true },
+            { id: 'add-stock', label: 'Stock in / out', icon: 'plus', path: '/inventory/add-stock', perm: 'inventory.manage', soon: true },
+            { id: 'adj-stock', label: 'Adjustments', icon: 'sliders', path: '/inventory/adjustments', perm: 'inventory.manage', soon: true },
+            { id: 'ship', label: 'Transfers', icon: 'truck', path: '/inventory/transfers', perm: 'inventory.view', soon: true },
           ],
         },
         {
           label: 'Locations',
           items: [
-            { id: 'invs', label: 'Inventories', icon: 'layers', path: '/inventory/inventories', soon: true },
-            { id: 'wh', label: 'Warehouses', icon: 'wh', path: '/inventory/warehouses', soon: true },
+            { id: 'wh', label: 'Warehouses', icon: 'wh', path: '/inventory/warehouses', perm: 'warehouse.view', soon: true },
           ],
         },
         {
           label: 'Reports',
           items: [
-            { id: 'inv-rep', label: 'Inventory reports', icon: 'chart', path: '/inventory/reports', soon: true },
+            { id: 'inv-mov', label: 'Movement history', icon: 'layers', path: '/inventory/movements', perm: 'inventory.view', soon: true },
+            { id: 'inv-rep', label: 'Inventory reports', icon: 'chart', path: '/inventory/reports', perm: 'inventory.view', soon: true },
           ],
         },
       ],
@@ -173,7 +174,7 @@ export const QUICK_ACTIONS = [
   { label: 'New bill', icon: 'receipt', path: '/invoices/new?type=bill', perm: 'invoice.create' },
   { label: 'Add product', icon: 'pkg', path: '/products?add=1', perm: 'product.create' },
   { label: 'Add customer', icon: 'userp', path: '/customers?add=1', perm: 'customer.create' },
-  { label: 'Receive stock', icon: 'truck', path: '/inventory/add-stock', perm: 'product.create', soon: true },
+  { label: 'Receive stock', icon: 'truck', path: '/inventory/add-stock', perm: 'inventory.manage', soon: true },
 ];
 
 export const getHomePath = (can) => {
