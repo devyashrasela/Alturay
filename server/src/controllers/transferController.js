@@ -95,3 +95,22 @@ exports.create = async (req, res, next) => {
     next(error);
   }
 };
+
+exports.dispatch = async (req, res, next) => {
+  try {
+    const { transfer: updated } = await transferService.dispatchTransfer({
+      businessId: req.businessId,
+      transferId: req.params.transferId,
+      userId: req.user.id,
+    });
+
+    const transfer = await StockTransfer.findOne({
+      where: { id: updated.id, business_id: req.businessId },
+      include: TRANSFER_INCLUDES,
+    });
+
+    return res.json({ success: true, data: { transfer } });
+  } catch (error) {
+    next(error);
+  }
+};
