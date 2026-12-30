@@ -63,6 +63,9 @@ export default function Sidebar({ collapsed, onToggleCollapse, onCloseMobileNav,
   const canInvoiceCreate = can('invoice.create');
   const canBillingConfig = can('billing.configure');
   const canProducts = can('product.view');
+  const canInventoryView = can('inventory.view');
+  const canInventoryManage = can('inventory.manage');
+  const canWarehouses = can('warehouse.view');
   const canBusinessProfile = can('business.update_profile');
   const canUsers = can('member.view');
   const hasSettingsPerms = canBusinessProfile || canUsers;
@@ -118,13 +121,14 @@ export default function Sidebar({ collapsed, onToggleCollapse, onCloseMobileNav,
                   title: 'Inventory',
                   items: [
                     { label: 'Catalog', sub: 'All products', path: '/products' },
-                    { label: 'Summary', sub: 'Overview', soon: true },
-                    { label: 'Replenishment', sub: 'Add stock', soon: true },
-                    { label: 'Logistics', sub: 'Shipments', soon: true },
-                    { label: 'Stocktake', sub: 'Inventories', soon: true },
-                    { label: 'Facilities', sub: 'Warehouses', soon: true },
-                    { label: 'Analytics', sub: 'Inventory reports', soon: true },
-                  ],
+                    canInventoryView && { label: 'Overview', sub: 'Stock overview', path: '/inventory' },
+                    canInventoryManage && { label: 'Replenishment', sub: 'Stock in / out', path: '/inventory/add-stock' },
+                    canInventoryManage && { label: 'Adjustments', sub: 'Stock adjustments', path: '/inventory/adjustments' },
+                    canInventoryView && { label: 'Transfers', sub: 'Warehouse transfers', path: '/inventory/transfers' },
+                    canWarehouses && { label: 'Facilities', sub: 'Warehouses', path: '/inventory/warehouses' },
+                    canInventoryView && { label: 'Ledger', sub: 'Movement history', path: '/inventory/movements' },
+                    canInventoryView && { label: 'Analytics', sub: 'Inventory reports', path: '/inventory/reports' },
+                  ].filter(Boolean),
                 })
               }
               onMouseLeave={hideFlyout}
@@ -155,41 +159,84 @@ export default function Sidebar({ collapsed, onToggleCollapse, onCloseMobileNav,
                     <small>All products</small>
                   </span>
                 </NavLink>
-                <button type="button" className="sub dis" disabled>
-                  <span>
-                    Replenishment
-                    <small>Add stock</small>
-                  </span>
-                  <span className="soon">SOON</span>
-                </button>
-                <button type="button" className="sub dis" disabled>
-                  <span>
-                    Logistics
-                    <small>Shipments</small>
-                  </span>
-                  <span className="soon">SOON</span>
-                </button>
-                <button type="button" className="sub dis" disabled>
-                  <span>
-                    Stocktake
-                    <small>Inventories</small>
-                  </span>
-                  <span className="soon">SOON</span>
-                </button>
-                <button type="button" className="sub dis" disabled>
-                  <span>
-                    Facilities
-                    <small>Warehouses</small>
-                  </span>
-                  <span className="soon">SOON</span>
-                </button>
-                <button type="button" className="sub dis" disabled>
-                  <span>
-                    Analytics
-                    <small>Inventory reports</small>
-                  </span>
-                  <span className="soon">SOON</span>
-                </button>
+                {canInventoryView && (
+                  <NavLink
+                    to="/inventory"
+                    end
+                    className={({ isActive }) => `sub ${isActive ? 'active' : ''}`}
+                  >
+                    <span>
+                      Overview
+                      <small>Stock overview</small>
+                    </span>
+                  </NavLink>
+                )}
+                {canInventoryManage && (
+                  <>
+                    <NavLink
+                      to="/inventory/add-stock"
+                      className={({ isActive }) => `sub ${isActive ? 'active' : ''}`}
+                    >
+                      <span>
+                        Replenishment
+                        <small>Stock in / out</small>
+                      </span>
+                    </NavLink>
+                    <NavLink
+                      to="/inventory/adjustments"
+                      className={({ isActive }) => `sub ${isActive ? 'active' : ''}`}
+                    >
+                      <span>
+                        Adjustments
+                        <small>Stock adjustments</small>
+                      </span>
+                    </NavLink>
+                  </>
+                )}
+                {canInventoryView && (
+                  <NavLink
+                    to="/inventory/transfers"
+                    className={({ isActive }) => `sub ${isActive ? 'active' : ''}`}
+                  >
+                    <span>
+                      Transfers
+                      <small>Warehouse transfers</small>
+                    </span>
+                  </NavLink>
+                )}
+                {canWarehouses && (
+                  <NavLink
+                    to="/inventory/warehouses"
+                    className={({ isActive }) => `sub ${isActive ? 'active' : ''}`}
+                  >
+                    <span>
+                      Facilities
+                      <small>Warehouses</small>
+                    </span>
+                  </NavLink>
+                )}
+                {canInventoryView && (
+                  <>
+                    <NavLink
+                      to="/inventory/movements"
+                      className={({ isActive }) => `sub ${isActive ? 'active' : ''}`}
+                    >
+                      <span>
+                        Ledger
+                        <small>Movement history</small>
+                      </span>
+                    </NavLink>
+                    <NavLink
+                      to="/inventory/reports"
+                      className={({ isActive }) => `sub ${isActive ? 'active' : ''}`}
+                    >
+                      <span>
+                        Analytics
+                        <small>Inventory reports</small>
+                      </span>
+                    </NavLink>
+                  </>
+                )}
               </div>
             </div>
           )}

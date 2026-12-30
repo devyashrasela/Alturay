@@ -21,6 +21,13 @@ import '../WorkspaceSwitcher/WorkspaceSwitcher.css';
 const pageTitles = {
   '/dashboard': 'Dashboard',
   '/products': 'Products',
+  '/inventory': 'Inventory Overview',
+  '/inventory/add-stock': 'Stock In / Out',
+  '/inventory/adjustments': 'Stock Adjustments',
+  '/inventory/transfers': 'Warehouse Transfers',
+  '/inventory/warehouses': 'Warehouses',
+  '/inventory/movements': 'Movement History',
+  '/inventory/reports': 'Inventory Reports',
   '/invoices': 'Invoices & Bills',
   '/invoices/new': 'Create Invoice',
   '/settings': 'Business Settings',
