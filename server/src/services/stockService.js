@@ -290,6 +290,37 @@ async function recordStockIn({
   });
 }
 
+async function recordStockOut({
+  businessId,
+  warehouseId,
+  productId,
+  quantity,
+  notes = null,
+  referenceType = 'manual',
+  referenceId = null,
+  userId = null,
+  transaction = null,
+}) {
+  const qtyScaled = toScaled(quantity);
+  if (qtyScaled <= 0) {
+    throw createAppError(400, 'INVALID_QUANTITY', 'Stock out quantity must be greater than zero.');
+  }
+
+  return applyStockMovement({
+    businessId,
+    warehouseId,
+    productId,
+    movementType: 'stock_out',
+    deltaQuantity: -fromScaled(qtyScaled),
+    notes,
+    referenceType,
+    referenceId,
+    userId,
+    allowNegativeAvailable: false,
+    transaction,
+  });
+}
+
 module.exports = {
   toScaled,
   fromScaled,
@@ -299,4 +330,5 @@ module.exports = {
   recordOpeningStock,
   applyStockMovement,
   recordStockIn,
+  recordStockOut,
 };
