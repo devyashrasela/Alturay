@@ -1,6 +1,7 @@
 const { Op } = require('sequelize');
 const { sequelize, Invoice, InvoiceItem, Business, Product, Customer, User, Warehouse } = require('../models');
 const { calculateInvoiceTotals } = require('../services/invoiceCalculator');
+const { deductStockForInvoice } = require('../services/invoiceInventoryService');
 
 exports.list = async (req, res, next) => {
   try {
@@ -500,6 +501,15 @@ exports.updateStatus = async (req, res, next) => {
           code: 'INVALID_TRANSITION',
           message: `Cannot transition issued invoice to '${nextStatus}'.`,
         },
+      });
+    }
+
+    if (currentStatus === 'draft' && nextStatus === 'issued') {
+      await deductStockForInvoice({
+        invoice,
+        businessId: req.businessId,
+        userId: req.user.id,
+        transaction: t,
       });
     }
 
