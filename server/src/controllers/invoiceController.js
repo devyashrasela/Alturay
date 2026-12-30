@@ -1,7 +1,7 @@
 const { Op } = require('sequelize');
 const { sequelize, Invoice, InvoiceItem, Business, Product, Customer, User, Warehouse } = require('../models');
 const { calculateInvoiceTotals } = require('../services/invoiceCalculator');
-const { deductStockForInvoice } = require('../services/invoiceInventoryService');
+const { deductStockForInvoice, restoreStockForInvoice } = require('../services/invoiceInventoryService');
 
 exports.list = async (req, res, next) => {
   try {
@@ -506,6 +506,15 @@ exports.updateStatus = async (req, res, next) => {
 
     if (currentStatus === 'draft' && nextStatus === 'issued') {
       await deductStockForInvoice({
+        invoice,
+        businessId: req.businessId,
+        userId: req.user.id,
+        transaction: t,
+      });
+    }
+
+    if (currentStatus === 'issued' && nextStatus === 'cancelled') {
+      await restoreStockForInvoice({
         invoice,
         businessId: req.businessId,
         userId: req.user.id,

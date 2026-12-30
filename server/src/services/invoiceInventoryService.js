@@ -105,6 +105,68 @@ async function deductStockForInvoice({ invoice, businessId, userId, transaction 
   return { deducted: true, movements };
 }
 
+/**
+ * Restores previously deducted stock when an issued invoice is cancelled.
+ * Uses the recorded `sale` movements as the source of truth so untracked
+ * or draft invoices never trigger spurious restorations.
+ */
+async function restoreStockForInvoice({ invoice, businessId, userId, transaction }) {
+  const existingRestore = await StockMovement.findOne({
+    where: {
+      business_id: businessId,
+      reference_type: 'invoice_cancel',
+      reference_id: invoice.id,
+      movement_type: 'sale_return',
+    },
+    transaction,
+    lock: transaction.LOCK.UPDATE,
+  });
+
+  if (existingRestore) {
+    return { restored: false, movements: [] };
+  }
+
+  const saleMovements = await StockMovement.findAll({
+    where: {
+      business_id: businessId,
+      reference_type: 'invoice',
+      reference_id: invoice.id,
+      movement_type: 'sale',
+    },
+    order: [['product_id', 'ASC']],
+    transaction,
+  });
+
+  if (saleMovements.length === 0) {
+    return { restored: false, movements: [] };
+  }
+
+  const movements = [];
+  for (const saleMv of saleMovements) {
+    const restoreScaled = Math.abs(toScaled(saleMv.quantity));
+    if (restoreScaled <= 0) continue;
+
+    const { movement } = await applyStockMovement({
+      businessId,
+      warehouseId: saleMv.warehouse_id,
+      productId: saleMv.product_id,
+      movementType: 'sale_return',
+      deltaQuantity: fromScaled(restoreScaled),
+      notes: `Invoice ${invoice.invoice_number} cancelled (stock restored)`,
+      referenceType: 'invoice_cancel',
+      referenceId: invoice.id,
+      userId,
+      requireActiveWarehouse: false,
+      requireTrackedProduct: false,
+      transaction,
+    });
+    movements.push(movement);
+  }
+
+  return { restored: true, movements };
+}
+
 module.exports = {
   deductStockForInvoice,
+  restoreStockForInvoice,
 };
