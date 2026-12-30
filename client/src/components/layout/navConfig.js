@@ -50,7 +50,7 @@ export const NAV_SECTIONS = [
           items: [
             { id: 'add-stock', label: 'Stock in / out', icon: 'plus', path: '/inventory/add-stock', perm: 'inventory.manage' },
             { id: 'adj-stock', label: 'Adjustments', icon: 'sliders', path: '/inventory/adjustments', perm: 'inventory.manage' },
-            { id: 'ship', label: 'Transfers', icon: 'truck', path: '/inventory/transfers', perm: 'inventory.view', soon: true },
+            { id: 'ship', label: 'Transfers', icon: 'truck', path: '/inventory/transfers', perm: 'inventory.view' },
           ],
         },
         {
@@ -62,8 +62,8 @@ export const NAV_SECTIONS = [
         {
           label: 'Reports',
           items: [
-            { id: 'inv-mov', label: 'Movement history', icon: 'layers', path: '/inventory/movements', perm: 'inventory.view', soon: true },
-            { id: 'inv-rep', label: 'Inventory reports', icon: 'chart', path: '/inventory/reports', perm: 'inventory.view', soon: true },
+            { id: 'inv-mov', label: 'Movement history', icon: 'layers', path: '/inventory/movements', perm: 'inventory.view' },
+            { id: 'inv-rep', label: 'Inventory reports', icon: 'chart', path: '/inventory/reports', perm: 'inventory.view' },
           ],
         },
       ],
