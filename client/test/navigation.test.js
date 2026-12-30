@@ -33,6 +33,8 @@ test('filterNavForPermissions filters navigation for Staff', () => {
   const staffPerms = [
     'dashboard.view',
     'product.view',
+    'warehouse.view',
+    'inventory.view',
     'customer.view',
     'customer.create',
     'invoice.view',
@@ -51,6 +53,12 @@ test('filterNavForPermissions filters navigation for Staff', () => {
   assert.equal(ids.includes('inventory'), true);
   assert.equal(ids.includes('billing'), true);
   assert.equal(ids.includes('customers'), true);
+
+  const invSection = filtered.find((s) => s.id === 'inventory');
+  const invItemIds = invSection.sidebar.groups.flatMap((g) => g.items.map((i) => i.id));
+  assert.equal(invItemIds.includes('wh'), true);
+  assert.equal(invItemIds.includes('add-stock'), false);
+  assert.equal(invItemIds.includes('adj-stock'), false);
 });
 
 test('filterNavForPermissions keeps Users & access for Manager', () => {
