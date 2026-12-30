@@ -11,6 +11,7 @@ import { usePermissions } from '../../../hooks/usePermissions';
 import DataTable from '../../../components/ui/DataTable';
 import Button from '../../../components/ui/Button/Button';
 import Icon from '../../../components/ui/Icon/Icon';
+import SearchableSelectDropdown from '../../../components/ui/Select/SearchableSelectDropdown/SearchableSelectDropdown';
 import './StockOverviewPage.css';
 
 export default function StockOverviewPage() {
@@ -220,22 +221,26 @@ export default function StockOverviewPage() {
               setPage(1);
             }}
           />
-          <select
-            className="inv-filter-select"
-            aria-label="Filter by warehouse"
-            value={warehouseFilter}
-            onChange={(e) => {
-              setWarehouseFilter(e.target.value);
-              setPage(1);
-            }}
-          >
-            <option value="">All warehouses</option>
-            {warehouses.map((wh) => (
-              <option key={wh.id} value={wh.id}>
-                {wh.name} ({wh.code})
-              </option>
-            ))}
-          </select>
+          <div style={{ minWidth: 220 }}>
+            <SearchableSelectDropdown
+              id="overview-wh-filter"
+              value={warehouseFilter}
+              onChange={(val) => {
+                setWarehouseFilter(val);
+                setPage(1);
+              }}
+              options={[
+                { value: '', label: 'All warehouses' },
+                ...warehouses.map((wh) => ({
+                  value: wh.id,
+                  label: `${wh.name} (${wh.code})`,
+                })),
+              ]}
+              placeholder="All warehouses"
+              searchPlaceholder="Search warehouses..."
+              clearable
+            />
+          </div>
         </DataTable.Toolbar>
 
         <DataTable.Content

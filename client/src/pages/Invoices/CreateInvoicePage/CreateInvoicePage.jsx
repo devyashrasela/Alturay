@@ -17,6 +17,7 @@ import Button from '../../../components/ui/Button/Button';
 import FormField from '../../../components/ui/FormField/FormField';
 import InputField from '../../../components/ui/Input/InputField';
 import SelectDropdown from '../../../components/ui/Select/SelectDropdown/SelectDropdown';
+import SearchableSelectDropdown from '../../../components/ui/Select/SearchableSelectDropdown/SearchableSelectDropdown';
 import SearchableProductDropdown from '../../../components/ui/Select/SearchableProductDropdown/SearchableProductDropdown';
 import SearchableStateDropdown from '../../../components/ui/Select/SearchableStateDropdown/SearchableStateDropdown';
 import CustomerSelectDropdown from '../../../components/customer/CustomerSelectDropdown/CustomerSelectDropdown';
@@ -614,19 +615,21 @@ export default function CreateInvoicePage() {
             </h3>
             <div className="form-stack">
               <FormField label="Warehouse" htmlFor="inv-warehouse" helper="Required when issuing invoices with tracked inventory products.">
-                <select
+                <SearchableSelectDropdown
                   id="inv-warehouse"
-                  className="inv-warehouse-select"
                   value={activeWarehouseId}
-                  onChange={(e) => setForm((f) => ({ ...f, warehouse_id: e.target.value }))}
-                >
-                  <option value="">None (no warehouse)</option>
-                  {warehouses.map((wh) => (
-                    <option key={wh.id} value={wh.id}>
-                      {wh.name} ({wh.code}){wh.is_default ? ' — Default' : ''}
-                    </option>
-                  ))}
-                </select>
+                  onChange={(val) => setForm((f) => ({ ...f, warehouse_id: val }))}
+                  options={[
+                    { value: '', label: 'None (no warehouse)' },
+                    ...warehouses.map((wh) => ({
+                      value: wh.id,
+                      label: `${wh.name} (${wh.code})${wh.is_default ? ' — Default' : ''}`,
+                    })),
+                  ]}
+                  placeholder="Select warehouse..."
+                  searchPlaceholder="Search warehouses..."
+                  clearable
+                />
               </FormField>
 
               <FormField

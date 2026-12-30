@@ -13,6 +13,7 @@ import FormField from '../../../components/ui/FormField/FormField';
 import InputField from '../../../components/ui/Input/InputField';
 import Button from '../../../components/ui/Button/Button';
 import Icon from '../../../components/ui/Icon/Icon';
+import SearchableSelectDropdown from '../../../components/ui/Select/SearchableSelectDropdown/SearchableSelectDropdown';
 import './StockAdjustmentsPage.css';
 
 export default function StockAdjustmentsPage() {
@@ -145,43 +146,45 @@ export default function StockAdjustmentsPage() {
       <form className="stock-adj-card" onSubmit={handleSubmit}>
         <div className="stock-adj-grid">
           <FormField label="Warehouse" required>
-            <select
-              className="stock-adj-select"
+            <SearchableSelectDropdown
+              id="adj-warehouse"
               value={selectedWhId}
-              onChange={(e) => setWarehouseId(e.target.value)}
-            >
-              {warehouses.map((w) => (
-                <option key={w.id} value={w.id}>
-                  {w.name} ({w.code})
-                </option>
-              ))}
-            </select>
+              onChange={setWarehouseId}
+              options={warehouses.map((w) => ({
+                value: w.id,
+                label: `${w.name} (${w.code})`,
+              }))}
+              placeholder="Select warehouse..."
+              searchPlaceholder="Search warehouses..."
+            />
           </FormField>
 
           <FormField label="Tracked Product" required>
-            <select
-              className="stock-adj-select"
+            <SearchableSelectDropdown
+              id="adj-product"
               value={productId}
-              onChange={(e) => setProductId(e.target.value)}
-            >
-              <option value="">Select product...</option>
-              {trackedProducts.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
+              onChange={setProductId}
+              options={trackedProducts.map((p) => ({
+                value: p.id,
+                label: p.name,
+              }))}
+              placeholder="Select product..."
+              searchPlaceholder="Search products..."
+              clearable
+            />
           </FormField>
 
           <FormField label="Direction" required>
-            <select
-              className="stock-adj-select"
+            <SearchableSelectDropdown
+              id="adj-direction"
               value={direction}
-              onChange={(e) => setDirection(e.target.value)}
-            >
-              <option value="increase">Increase (+)</option>
-              <option value="decrease">Decrease (-)</option>
-            </select>
+              onChange={setDirection}
+              searchable={false}
+              options={[
+                { value: 'increase', label: 'Increase (+)' },
+                { value: 'decrease', label: 'Decrease (-)' },
+              ]}
+            />
           </FormField>
 
           <FormField label="Quantity" required>

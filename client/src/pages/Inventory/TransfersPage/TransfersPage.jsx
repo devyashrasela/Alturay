@@ -10,6 +10,7 @@ import { usePermissions } from '../../../hooks/usePermissions';
 import DataTable from '../../../components/ui/DataTable';
 import Button from '../../../components/ui/Button/Button';
 import Icon from '../../../components/ui/Icon/Icon';
+import SearchableSelectDropdown from '../../../components/ui/Select/SearchableSelectDropdown/SearchableSelectDropdown';
 import CreateTransferModal from '../../../components/inventory/CreateTransferModal/CreateTransferModal';
 import ReceiveTransferModal from '../../../components/inventory/ReceiveTransferModal/ReceiveTransferModal';
 import './TransfersPage.css';
@@ -162,22 +163,26 @@ export default function TransfersPage() {
 
       <DataTable>
         <DataTable.Toolbar>
-          <select
-            className="tr-filter-select"
-            aria-label="Filter by transfer status"
-            value={statusFilter}
-            onChange={(e) => {
-              setStatusFilter(e.target.value);
-              setPage(1);
-            }}
-          >
-            <option value="">All statuses</option>
-            {Object.entries(STATUS_LABELS).map(([val, label]) => (
-              <option key={val} value={val}>
-                {label}
-              </option>
-            ))}
-          </select>
+          <div style={{ minWidth: 200 }}>
+            <SearchableSelectDropdown
+              id="tr-status-filter"
+              value={statusFilter}
+              onChange={(val) => {
+                setStatusFilter(val);
+                setPage(1);
+              }}
+              searchable={false}
+              clearable
+              placeholder="All statuses"
+              options={[
+                { value: '', label: 'All statuses' },
+                ...Object.entries(STATUS_LABELS).map(([val, label]) => ({
+                  value: val,
+                  label,
+                })),
+              ]}
+            />
+          </div>
         </DataTable.Toolbar>
 
         <DataTable.Content

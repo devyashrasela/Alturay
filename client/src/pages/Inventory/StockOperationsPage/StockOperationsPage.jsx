@@ -12,6 +12,7 @@ import { addToast } from '../../../store/slices/uiSlice';
 import FormField from '../../../components/ui/FormField/FormField';
 import InputField from '../../../components/ui/Input/InputField';
 import Button from '../../../components/ui/Button/Button';
+import SearchableSelectDropdown from '../../../components/ui/Select/SearchableSelectDropdown/SearchableSelectDropdown';
 import './StockOperationsPage.css';
 
 const MODES = [
@@ -150,33 +151,32 @@ export default function StockOperationsPage() {
       <form className="stock-ops-card" onSubmit={handleSubmit}>
         <div className="stock-ops-grid">
           <FormField label="Warehouse" required>
-            <select
-              className="stock-ops-select"
+            <SearchableSelectDropdown
+              id="ops-warehouse"
               value={selectedWhId}
-              onChange={(e) => setWarehouseId(e.target.value)}
-            >
-              {warehouses.length === 0 && <option value="">No active warehouses</option>}
-              {warehouses.map((w) => (
-                <option key={w.id} value={w.id}>
-                  {w.name} ({w.code}){w.is_default ? ' — Default' : ''}
-                </option>
-              ))}
-            </select>
+              onChange={setWarehouseId}
+              options={warehouses.map((w) => ({
+                value: w.id,
+                label: `${w.name} (${w.code})${w.is_default ? ' — Default' : ''}`,
+              }))}
+              placeholder="Select warehouse..."
+              searchPlaceholder="Search warehouses..."
+            />
           </FormField>
 
           <FormField label="Tracked Product" required>
-            <select
-              className="stock-ops-select"
+            <SearchableSelectDropdown
+              id="ops-product"
               value={productId}
-              onChange={(e) => setProductId(e.target.value)}
-            >
-              <option value="">Select a tracked product...</option>
-              {trackedProducts.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name} {p.sku ? `(${p.sku})` : ''}
-                </option>
-              ))}
-            </select>
+              onChange={setProductId}
+              options={trackedProducts.map((p) => ({
+                value: p.id,
+                label: `${p.name}${p.sku ? ` (${p.sku})` : ''}`,
+              }))}
+              placeholder="Select a tracked product..."
+              searchPlaceholder="Search products..."
+              clearable
+            />
           </FormField>
         </div>
 

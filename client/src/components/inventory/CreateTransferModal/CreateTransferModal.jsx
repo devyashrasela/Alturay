@@ -8,6 +8,7 @@ import Modal from '../../ui/Modal/Modal';
 import FormField from '../../ui/FormField/FormField';
 import InputField from '../../ui/Input/InputField';
 import Button from '../../ui/Button/Button';
+import SearchableSelectDropdown from '../../ui/Select/SearchableSelectDropdown/SearchableSelectDropdown';
 import './CreateTransferModal.css';
 
 function CreateTransferForm({ businessId, onClose }) {
@@ -83,31 +84,33 @@ function CreateTransferForm({ businessId, onClose }) {
     <form className="tr-modal-form" onSubmit={handleSubmit}>
       <div className="tr-modal-grid">
         <FormField label="Source Warehouse" required>
-          <select
-            className="tr-select"
+          <SearchableSelectDropdown
+            id="tr-source-wh"
             value={effectiveSourceId}
-            onChange={(e) => setSourceId(e.target.value)}
-          >
-            {warehouses.map((w) => (
-              <option key={w.id} value={w.id}>
-                {w.name} ({w.code})
-              </option>
-            ))}
-          </select>
+            onChange={setSourceId}
+            options={warehouses.map((w) => ({
+              value: w.id,
+              label: `${w.name} (${w.code})`,
+            }))}
+            placeholder="Select source..."
+            searchPlaceholder="Search warehouses..."
+          />
         </FormField>
 
         <FormField label="Destination Warehouse" required>
-          <select
-            className="tr-select"
+          <SearchableSelectDropdown
+            id="tr-dest-wh"
             value={effectiveDestId}
-            onChange={(e) => setDestId(e.target.value)}
-          >
-            {warehouses.map((w) => (
-              <option key={w.id} value={w.id} disabled={w.id === effectiveSourceId}>
-                {w.name} ({w.code})
-              </option>
-            ))}
-          </select>
+            onChange={setDestId}
+            options={warehouses
+              .filter((w) => w.id !== effectiveSourceId)
+              .map((w) => ({
+                value: w.id,
+                label: `${w.name} (${w.code})`,
+              }))}
+            placeholder="Select destination..."
+            searchPlaceholder="Search warehouses..."
+          />
         </FormField>
       </div>
 
@@ -126,18 +129,18 @@ function CreateTransferForm({ businessId, onClose }) {
 
         {items.map((item, idx) => (
           <div className="tr-item-row" key={idx}>
-            <select
-              className="tr-select"
+            <SearchableSelectDropdown
+              id={`tr-item-prod-${idx}`}
               value={item.product_id}
-              onChange={(e) => updateItem(idx, 'product_id', e.target.value)}
-            >
-              <option value="">Select tracked product...</option>
-              {trackedProducts.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name} {p.sku ? `(${p.sku})` : ''}
-                </option>
-              ))}
-            </select>
+              onChange={(val) => updateItem(idx, 'product_id', val)}
+              options={trackedProducts.map((p) => ({
+                value: p.id,
+                label: `${p.name}${p.sku ? ` (${p.sku})` : ''}`,
+              }))}
+              placeholder="Select tracked product..."
+              searchPlaceholder="Search products..."
+              clearable
+            />
 
             <InputField
               type="number"

@@ -5,6 +5,7 @@ import { useGetProductsQuery } from '../../../store/api/productApi';
 import { useGetMovementHistoryQuery } from '../../../store/api/inventoryApi';
 import DataTable from '../../../components/ui/DataTable';
 import Icon from '../../../components/ui/Icon/Icon';
+import SearchableSelectDropdown from '../../../components/ui/Select/SearchableSelectDropdown/SearchableSelectDropdown';
 import './MovementHistoryPage.css';
 
 const MOVEMENT_TYPES = [
@@ -120,56 +121,65 @@ export default function MovementHistoryPage() {
       <DataTable>
         <DataTable.Toolbar>
           <div className="mv-filters">
-            <select
-              className="mv-select"
-              aria-label="Filter by warehouse"
-              value={warehouseId}
-              onChange={(e) => {
-                setWarehouseId(e.target.value);
-                setPage(1);
-              }}
-            >
-              <option value="">All warehouses</option>
-              {warehouses.map((w) => (
-                <option key={w.id} value={w.id}>
-                  {w.name} ({w.code})
-                </option>
-              ))}
-            </select>
+            <div style={{ minWidth: 190 }}>
+              <SearchableSelectDropdown
+                id="mv-wh-filter"
+                value={warehouseId}
+                onChange={(val) => {
+                  setWarehouseId(val);
+                  setPage(1);
+                }}
+                options={[
+                  { value: '', label: 'All warehouses' },
+                  ...warehouses.map((w) => ({
+                    value: w.id,
+                    label: `${w.name} (${w.code})`,
+                  })),
+                ]}
+                placeholder="All warehouses"
+                searchPlaceholder="Search warehouses..."
+                clearable
+              />
+            </div>
 
-            <select
-              className="mv-select"
-              aria-label="Filter by product"
-              value={productId}
-              onChange={(e) => {
-                setProductId(e.target.value);
-                setPage(1);
-              }}
-            >
-              <option value="">All products</option>
-              {products.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
+            <div style={{ minWidth: 190 }}>
+              <SearchableSelectDropdown
+                id="mv-prod-filter"
+                value={productId}
+                onChange={(val) => {
+                  setProductId(val);
+                  setPage(1);
+                }}
+                options={[
+                  { value: '', label: 'All products' },
+                  ...products.map((p) => ({
+                    value: p.id,
+                    label: p.name,
+                  })),
+                ]}
+                placeholder="All products"
+                searchPlaceholder="Search products..."
+                clearable
+              />
+            </div>
 
-            <select
-              className="mv-select"
-              aria-label="Filter by movement type"
-              value={movementType}
-              onChange={(e) => {
-                setMovementType(e.target.value);
-                setPage(1);
-              }}
-            >
-              <option value="">All types</option>
-              {MOVEMENT_TYPES.map((t) => (
-                <option key={t.value} value={t.value}>
-                  {t.label}
-                </option>
-              ))}
-            </select>
+            <div style={{ minWidth: 170 }}>
+              <SearchableSelectDropdown
+                id="mv-type-filter"
+                value={movementType}
+                onChange={(val) => {
+                  setMovementType(val);
+                  setPage(1);
+                }}
+                searchable={false}
+                options={[
+                  { value: '', label: 'All types' },
+                  ...MOVEMENT_TYPES,
+                ]}
+                placeholder="All types"
+                clearable
+              />
+            </div>
 
             <input
               type="date"

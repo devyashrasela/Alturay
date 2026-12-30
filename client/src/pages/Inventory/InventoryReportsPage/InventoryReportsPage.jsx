@@ -6,6 +6,7 @@ import {
   useGetLowStockQuery,
 } from '../../../store/api/inventoryApi';
 import { formatCurrency } from '../../../utils/formatCurrency';
+import SearchableSelectDropdown from '../../../components/ui/Select/SearchableSelectDropdown/SearchableSelectDropdown';
 import './InventoryReportsPage.css';
 
 export default function InventoryReportsPage() {
@@ -38,19 +39,23 @@ export default function InventoryReportsPage() {
           <h1>Inventory Reports</h1>
           <p>Weighted-average inventory valuation and low-stock replenishment insights.</p>
         </div>
-        <select
-          className="rep-select"
-          aria-label="Filter reports by warehouse"
-          value={warehouseId}
-          onChange={(e) => setWarehouseId(e.target.value)}
-        >
-          <option value="">All warehouses</option>
-          {warehouses.map((w) => (
-            <option key={w.id} value={w.id}>
-              {w.name} ({w.code})
-            </option>
-          ))}
-        </select>
+        <div style={{ minWidth: 220 }}>
+          <SearchableSelectDropdown
+            id="rep-wh-filter"
+            value={warehouseId}
+            onChange={setWarehouseId}
+            options={[
+              { value: '', label: 'All warehouses' },
+              ...warehouses.map((w) => ({
+                value: w.id,
+                label: `${w.name} (${w.code})`,
+              })),
+            ]}
+            placeholder="All warehouses"
+            searchPlaceholder="Search warehouses..."
+            clearable
+          />
+        </div>
       </div>
 
       <div className="rep-kpi-row">
