@@ -36,6 +36,7 @@ const invoiceItemSchema = Joi.object({
 const createInvoiceSchema = Joi.object({
   type: Joi.string().valid('invoice', 'bill').required(),
   customer_id: Joi.string().uuid().allow(null, ''),
+  warehouse_id: Joi.string().uuid().allow(null, ''),
   customer_name: Joi.string().trim().min(1).max(200).required(),
   customer_phone: Joi.string().trim().max(20).allow('', null),
   customer_email: Joi.string().trim().email().max(255).allow('', null),
@@ -56,6 +57,7 @@ const createInvoiceSchema = Joi.object({
 
 const updateInvoiceSchema = Joi.object({
   customer_id: Joi.string().uuid().allow(null, ''),
+  warehouse_id: Joi.string().uuid().allow(null, ''),
   customer_name: Joi.string().trim().min(1).max(200),
   customer_phone: Joi.string().trim().max(20).allow('', null),
   customer_email: Joi.string().trim().email().max(255).allow('', null),

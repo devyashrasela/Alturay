@@ -1,5 +1,5 @@
 const { Op } = require('sequelize');
-const { sequelize, Invoice, InvoiceItem, Business, Product, Customer, User } = require('../models');
+const { sequelize, Invoice, InvoiceItem, Business, Product, Customer, User, Warehouse } = require('../models');
 const { calculateInvoiceTotals } = require('../services/invoiceCalculator');
 
 exports.list = async (req, res, next) => {
@@ -28,6 +28,7 @@ exports.list = async (req, res, next) => {
         'id',
         'business_id',
         'customer_id',
+        'warehouse_id',
         'invoice_number',
         'type',
         'customer_name',
@@ -78,6 +79,7 @@ exports.create = async (req, res, next) => {
     const {
       type,
       customer_id,
+      warehouse_id,
       customer_name,
       customer_phone,
       customer_email,
@@ -133,6 +135,28 @@ exports.create = async (req, res, next) => {
       }
     }
 
+    const resolvedWarehouseId = warehouse_id && String(warehouse_id).trim() ? String(warehouse_id).trim() : null;
+    if (resolvedWarehouseId) {
+      const wh = await Warehouse.findOne({
+        where: { id: resolvedWarehouseId, business_id: req.businessId },
+        transaction: t,
+      });
+      if (!wh) {
+        await t.rollback();
+        return res.status(404).json({
+          success: false,
+          error: { code: 'WAREHOUSE_NOT_FOUND', message: 'Warehouse not found in this business.' },
+        });
+      }
+      if (!wh.is_active) {
+        await t.rollback();
+        return res.status(400).json({
+          success: false,
+          error: { code: 'INACTIVE_WAREHOUSE', message: 'Selected warehouse is inactive.' },
+        });
+      }
+    }
+
     // Create invoice
     const invoice = await Invoice.create({
       business_id: req.businessId,
@@ -140,6 +164,7 @@ exports.create = async (req, res, next) => {
       invoice_number: invoiceNumber,
       type,
       customer_id: customer_id || null,
+      warehouse_id: resolvedWarehouseId,
       customer_name,
       customer_phone: customer_phone || null,
       customer_email: customer_email || null,
@@ -188,6 +213,7 @@ exports.create = async (req, res, next) => {
       include: [
         { model: InvoiceItem, as: 'items' },
         { model: User, as: 'creator', attributes: ['id', 'name', 'email'] },
+        { model: Warehouse, as: 'warehouse', attributes: ['id', 'name', 'code'] },
       ],
     });
 
@@ -225,6 +251,11 @@ exports.getById = async (req, res, next) => {
           model: User,
           as: 'creator',
           attributes: ['id', 'name', 'email'],
+        },
+        {
+          model: Warehouse,
+          as: 'warehouse',
+          attributes: ['id', 'name', 'code'],
         },
       ],
     });
@@ -281,6 +312,33 @@ exports.update = async (req, res, next) => {
     }
 
     const { items, ...invoiceData } = req.body;
+
+    if ('warehouse_id' in invoiceData) {
+      const resolvedWhId = invoiceData.warehouse_id && String(invoiceData.warehouse_id).trim()
+        ? String(invoiceData.warehouse_id).trim()
+        : null;
+      if (resolvedWhId) {
+        const wh = await Warehouse.findOne({
+          where: { id: resolvedWhId, business_id: req.businessId },
+          transaction: t,
+        });
+        if (!wh) {
+          await t.rollback();
+          return res.status(404).json({
+            success: false,
+            error: { code: 'WAREHOUSE_NOT_FOUND', message: 'Warehouse not found in this business.' },
+          });
+        }
+        if (!wh.is_active) {
+          await t.rollback();
+          return res.status(400).json({
+            success: false,
+            error: { code: 'INACTIVE_WAREHOUSE', message: 'Selected warehouse is inactive.' },
+          });
+        }
+      }
+      invoiceData.warehouse_id = resolvedWhId;
+    }
 
     if ('payment_terms' in invoiceData) {
       invoiceData.payment_terms = invoiceData.payment_terms && invoiceData.payment_terms.trim() ? invoiceData.payment_terms.trim() : null;
@@ -342,6 +400,7 @@ exports.update = async (req, res, next) => {
       include: [
         { model: InvoiceItem, as: 'items' },
         { model: User, as: 'creator', attributes: ['id', 'name', 'email'] },
+        { model: Warehouse, as: 'warehouse', attributes: ['id', 'name', 'code'] },
       ],
     });
 
