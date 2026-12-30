@@ -1,0 +1,55 @@
+.tr-modal-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.tr-modal-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.tr-select {
+  width: 100%;
+  height: 38px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--panel-2);
+  color: var(--text);
+  font-size: 13.5px;
+}
+
+.tr-items-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.tr-item-row {
+  display: grid;
+  grid-template-columns: 1fr 120px auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.tr-remove-btn {
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--muted);
+  border-radius: 8px;
+  height: 36px;
+  padding: 0 10px;
+  cursor: pointer;
+}
+
+.tr-remove-btn:hover {
+  color: var(--danger, #dc2626);
+}
+
+@media (max-width: 640px) {
+  .tr-modal-grid {
+    grid-template-columns: 1fr;
+  }
+}

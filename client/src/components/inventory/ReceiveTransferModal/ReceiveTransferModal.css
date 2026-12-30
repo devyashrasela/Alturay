@@ -1,0 +1,28 @@
+.recv-modal-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.recv-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.recv-table th {
+  text-align: left;
+  color: var(--muted);
+  font-weight: 500;
+  padding: 6px;
+  border-bottom: 1px solid var(--border);
+}
+
+.recv-table td {
+  padding: 8px 6px;
+  border-bottom: 1px solid var(--border);
+}
+
+.recv-input {
+  width: 88px;
+}
