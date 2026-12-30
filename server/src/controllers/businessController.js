@@ -1,5 +1,6 @@
 const { Op } = require('sequelize');
-const { Business, BusinessMember } = require('../models');
+const { Business, BusinessMember, sequelize } = require('../models');
+const { ensureDefaultWarehouse } = require('../services/warehouseService');
 const { TEMPLATE_POOLS, DEFAULT_TEMPLATE, PAPER_WIDTHS } = require('../constants/templates');
 const { generateInvoicePDF } = require('../services/pdfGeneratorService');
 const sampleInvoice = require('../services/pdfTemplates/sample');
@@ -90,28 +91,44 @@ exports.create = async (req, res, next) => {
       });
     }
 
-    const business = await Business.create({
-      name,
-      qr_prefix: normalizedPrefix,
-      contact_details,
-      tax_id,
-      address_line1,
-      address_line2,
-      city,
-      state,
-      pincode,
-      email,
-      phone,
-      currency: currency || 'INR',
-      logo_url: logo_url || null,
-    });
+    const t = await sequelize.transaction();
+    let business;
+    try {
+      business = await Business.create(
+        {
+          name,
+          qr_prefix: normalizedPrefix,
+          contact_details,
+          tax_id,
+          address_line1,
+          address_line2,
+          city,
+          state,
+          pincode,
+          email,
+          phone,
+          currency: currency || 'INR',
+          logo_url: logo_url || null,
+        },
+        { transaction: t }
+      );
 
-    // Automatically add creator as owner
-    await BusinessMember.create({
-      user_id: req.user.id,
-      business_id: business.id,
-      role: 'owner',
-    });
+      // Automatically add creator as owner
+      await BusinessMember.create(
+        {
+          user_id: req.user.id,
+          business_id: business.id,
+          role: 'owner',
+        },
+        { transaction: t }
+      );
+
+      await ensureDefaultWarehouse(business.id, t);
+      await t.commit();
+    } catch (err) {
+      if (!t.finished) await t.rollback();
+      throw err;
+    }
 
     return res.status(201).json({
       success: true,

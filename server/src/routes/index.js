@@ -4,6 +4,7 @@ const authRoutes = require('./authRoutes');
 const businessRoutes = require('./businessRoutes');
 const productRoutes = require('./productRoutes');
 const customerRoutes = require('./customerRoutes');
+const warehouseRoutes = require('./warehouseRoutes');
 const invoiceRoutes = require('./invoiceRoutes');
 const dashboardRoutes = require('./dashboardRoutes');
 const memberRoutes = require('./memberRoutes');
@@ -24,6 +25,7 @@ router.use('/businesses', authMiddleware, businessRoutes);
 // Tenant-scoped routes
 router.use('/businesses/:businessId/products', authMiddleware, tenantMiddleware, productRoutes);
 router.use('/businesses/:businessId/customers', authMiddleware, tenantMiddleware, customerRoutes);
+router.use('/businesses/:businessId/warehouses', authMiddleware, tenantMiddleware, warehouseRoutes);
 router.use('/businesses/:businessId/invoices', authMiddleware, tenantMiddleware, invoiceRoutes);
 router.use('/businesses/:businessId/dashboard', authMiddleware, tenantMiddleware, dashboardRoutes);
 router.use('/businesses/:businessId/members', authMiddleware, tenantMiddleware, memberRoutes);
