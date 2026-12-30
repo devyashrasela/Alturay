@@ -48,8 +48,8 @@ export const NAV_SECTIONS = [
         {
           label: 'Stock',
           items: [
-            { id: 'add-stock', label: 'Stock in / out', icon: 'plus', path: '/inventory/add-stock', perm: 'inventory.manage', soon: true },
-            { id: 'adj-stock', label: 'Adjustments', icon: 'sliders', path: '/inventory/adjustments', perm: 'inventory.manage', soon: true },
+            { id: 'add-stock', label: 'Stock in / out', icon: 'plus', path: '/inventory/add-stock', perm: 'inventory.manage' },
+            { id: 'adj-stock', label: 'Adjustments', icon: 'sliders', path: '/inventory/adjustments', perm: 'inventory.manage' },
             { id: 'ship', label: 'Transfers', icon: 'truck', path: '/inventory/transfers', perm: 'inventory.view', soon: true },
           ],
         },
@@ -174,7 +174,7 @@ export const QUICK_ACTIONS = [
   { label: 'New bill', icon: 'receipt', path: '/invoices/new?type=bill', perm: 'invoice.create' },
   { label: 'Add product', icon: 'pkg', path: '/products?add=1', perm: 'product.create' },
   { label: 'Add customer', icon: 'userp', path: '/customers?add=1', perm: 'customer.create' },
-  { label: 'Receive stock', icon: 'truck', path: '/inventory/add-stock', perm: 'inventory.manage', soon: true },
+  { label: 'Receive stock', icon: 'truck', path: '/inventory/add-stock', perm: 'inventory.manage' },
 ];
 
 export const getHomePath = (can) => {
