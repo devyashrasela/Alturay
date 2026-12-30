@@ -16,6 +16,8 @@ const RegisterPage = lazy(() => import('./pages/Auth/RegisterPage/RegisterPage')
 const BusinessSelectPage = lazy(() => import('./pages/Businesses/BusinessSelectPage/BusinessSelectPage'));
 const DashboardPage = lazy(() => import('./pages/Dashboard/DashboardPage/DashboardPage'));
 const ProductsPage = lazy(() => import('./pages/Products/ProductsPage/ProductsPage'));
+const WarehousesPage = lazy(() => import('./pages/Inventory/WarehousesPage/WarehousesPage'));
+const StockOverviewPage = lazy(() => import('./pages/Inventory/StockOverviewPage/StockOverviewPage'));
 const InvoicesPage = lazy(() => import('./pages/Invoices/InvoicesPage/InvoicesPage'));
 const CreateInvoicePage = lazy(() => import('./pages/Invoices/CreateInvoicePage/CreateInvoicePage'));
 const CustomersPage = lazy(() => import('./pages/Customers/CustomersPage/CustomersPage'));
@@ -86,6 +88,14 @@ function App() {
 
                 <Route element={<RequirePermission permission="product.view" />}>
                   <Route path="/products" element={<ProductsPage />} />
+                </Route>
+
+                <Route element={<RequirePermission permission="warehouse.view" />}>
+                  <Route path="/inventory/warehouses" element={<WarehousesPage />} />
+                </Route>
+
+                <Route element={<RequirePermission permission="inventory.view" />}>
+                  <Route path="/inventory" element={<StockOverviewPage />} />
                 </Route>
 
                 <Route element={<RequirePermission permission="invoice.view" />}>
