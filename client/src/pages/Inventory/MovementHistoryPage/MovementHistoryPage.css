@@ -1,0 +1,59 @@
+.movements-page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  width: 100%;
+}
+
+.movements-page .ph h1 {
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  margin: 0 0 4px 0;
+  color: var(--text);
+}
+
+.movements-page .ph p {
+  margin: 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.mv-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.mv-select,
+.mv-date {
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--panel-2);
+  color: var(--text);
+  font-size: 13px;
+}
+
+.mv-type-badge {
+  display: inline-flex;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  background: var(--panel-2);
+  color: var(--text);
+  text-transform: capitalize;
+}
+
+.mv-qty--pos {
+  color: var(--success, #16a34a);
+  font-weight: 600;
+}
+
+.mv-qty--neg {
+  color: var(--danger, #dc2626);
+  font-weight: 600;
+}
