@@ -24,7 +24,17 @@ const receiveTransferSchema = Joi.object({
   items: Joi.array().items(receiveItemSchema).min(1),
 });
 
+const cancelTransferSchema = Joi.object({
+  reason: Joi.string().trim().max(500).allow('', null),
+});
+
+const discrepancySchema = Joi.object({
+  reason: Joi.string().trim().min(1).max(500).required(),
+});
+
 module.exports = {
   createTransferSchema,
   receiveTransferSchema,
+  cancelTransferSchema,
+  discrepancySchema,
 };

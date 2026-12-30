@@ -136,3 +136,45 @@ exports.receive = async (req, res, next) => {
     next(error);
   }
 };
+
+exports.cancel = async (req, res, next) => {
+  try {
+    const { reason } = req.body || {};
+    const { transfer: updated } = await transferService.cancelTransfer({
+      businessId: req.businessId,
+      transferId: req.params.transferId,
+      reason,
+      userId: req.user.id,
+    });
+
+    const transfer = await StockTransfer.findOne({
+      where: { id: updated.id, business_id: req.businessId },
+      include: TRANSFER_INCLUDES,
+    });
+
+    return res.json({ success: true, data: { transfer } });
+  } catch (error) {
+    next(error);
+  }
+};
+
+exports.resolveDiscrepancy = async (req, res, next) => {
+  try {
+    const { reason } = req.body;
+    const { transfer: updated } = await transferService.resolveTransferDiscrepancy({
+      businessId: req.businessId,
+      transferId: req.params.transferId,
+      reason,
+      userId: req.user.id,
+    });
+
+    const transfer = await StockTransfer.findOne({
+      where: { id: updated.id, business_id: req.businessId },
+      include: TRANSFER_INCLUDES,
+    });
+
+    return res.json({ success: true, data: { transfer } });
+  } catch (error) {
+    next(error);
+  }
+};
