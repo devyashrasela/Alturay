@@ -7,6 +7,7 @@ const customerRoutes = require('./customerRoutes');
 const warehouseRoutes = require('./warehouseRoutes');
 const stockRoutes = require('./stockRoutes');
 const transferRoutes = require('./transferRoutes');
+const inventoryRoutes = require('./inventoryRoutes');
 const invoiceRoutes = require('./invoiceRoutes');
 const dashboardRoutes = require('./dashboardRoutes');
 const memberRoutes = require('./memberRoutes');
@@ -30,6 +31,7 @@ router.use('/businesses/:businessId/customers', authMiddleware, tenantMiddleware
 router.use('/businesses/:businessId/warehouses', authMiddleware, tenantMiddleware, warehouseRoutes);
 router.use('/businesses/:businessId/stock', authMiddleware, tenantMiddleware, stockRoutes);
 router.use('/businesses/:businessId/transfers', authMiddleware, tenantMiddleware, transferRoutes);
+router.use('/businesses/:businessId/inventory', authMiddleware, tenantMiddleware, inventoryRoutes);
 router.use('/businesses/:businessId/invoices', authMiddleware, tenantMiddleware, invoiceRoutes);
 router.use('/businesses/:businessId/dashboard', authMiddleware, tenantMiddleware, dashboardRoutes);
 router.use('/businesses/:businessId/members', authMiddleware, tenantMiddleware, memberRoutes);
