@@ -30,6 +30,7 @@ const Product = require('./Product')(sequelize);
 const Customer = require('./Customer')(sequelize);
 const Invoice = require('./Invoice')(sequelize);
 const InvoiceItem = require('./InvoiceItem')(sequelize);
+const Warehouse = require('./Warehouse')(sequelize);
 
 // Define associations
 // User <-> Business (many-to-many through BusinessMember)
@@ -53,6 +54,14 @@ Customer.belongsTo(Business, { foreignKey: 'business_id', as: 'business' });
 // Business -> Invoices
 Business.hasMany(Invoice, { foreignKey: 'business_id', as: 'invoices' });
 Invoice.belongsTo(Business, { foreignKey: 'business_id', as: 'business' });
+
+// Business -> Warehouses
+Business.hasMany(Warehouse, { foreignKey: 'business_id', as: 'warehouses' });
+Warehouse.belongsTo(Business, { foreignKey: 'business_id', as: 'business' });
+
+// Warehouse -> Invoices
+Warehouse.hasMany(Invoice, { foreignKey: 'warehouse_id', as: 'invoices' });
+Invoice.belongsTo(Warehouse, { foreignKey: 'warehouse_id', as: 'warehouse' });
 
 // Customer -> Invoices
 Customer.hasMany(Invoice, { foreignKey: 'customer_id', as: 'invoices' });
@@ -80,4 +89,5 @@ module.exports = {
   Customer,
   Invoice,
   InvoiceItem,
+  Warehouse,
 };
