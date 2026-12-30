@@ -213,24 +213,45 @@ export default function WarehousesPage() {
         </div>
       </div>
 
-      <DataTable
-        columns={columns}
-        rows={warehouses}
-        isLoading={isLoading}
-        rowKey={(w) => w.id}
-        searchValue={search}
-        onSearchChange={(val) => {
-          setSearch(val);
-          setPage(1);
-        }}
-        searchPlaceholder="Search warehouses by name or code..."
-        page={meta.page || page}
-        totalPages={meta.totalPages || 1}
-        total={meta.total || 0}
-        onPageChange={setPage}
-        emptyTitle="No warehouses found"
-        emptyDescription="Add a warehouse to start tracking inventory by location."
-      />
+      <DataTable>
+        <DataTable.Toolbar>
+          <DataTable.Search
+            placeholder="Search warehouses by name or code..."
+            ariaLabel="Search warehouses"
+            value={search}
+            onChange={(val) => {
+              setSearch(val);
+              setPage(1);
+            }}
+          />
+        </DataTable.Toolbar>
+
+        <DataTable.Content
+          isLoading={isLoading}
+          isEmpty={warehouses.length === 0}
+          emptyState={{
+            icon: <Icon name="wh" size={36} />,
+            title: 'No warehouses found',
+            description: 'Add a warehouse to start tracking inventory by location.',
+            actionLabel: canCreate ? 'Add warehouse' : undefined,
+            onAction: canCreate
+              ? () => {
+                  setEditWarehouse(null);
+                  setShowModal(true);
+                }
+              : undefined,
+          }}
+          columns={columns}
+          data={warehouses}
+        />
+
+        <DataTable.Pagination
+          page={meta.page || page}
+          meta={meta}
+          onPageChange={setPage}
+          limit={20}
+        />
+      </DataTable>
 
       <WarehouseModal
         isOpen={showModal}
