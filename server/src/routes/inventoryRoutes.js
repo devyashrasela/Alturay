@@ -3,5 +3,6 @@ const inventoryReportController = require('../controllers/inventoryReportControl
 const { requirePermission } = require('../middlewares/requirePermission');
 
 router.get('/low-stock', requirePermission('inventory.view'), inventoryReportController.getLowStock);
+router.get('/movements', requirePermission('inventory.view'), inventoryReportController.getMovementHistory);
 
 module.exports = router;
