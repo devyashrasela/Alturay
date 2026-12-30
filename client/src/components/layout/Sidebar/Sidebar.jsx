@@ -121,7 +121,6 @@ export default function Sidebar({ collapsed, onToggleCollapse, onCloseMobileNav,
                   title: 'Inventory',
                   items: [
                     { label: 'Catalog', sub: 'All products', path: '/products' },
-                    canInventoryView && { label: 'Overview', sub: 'Stock overview', path: '/inventory' },
                     canInventoryManage && { label: 'Replenishment', sub: 'Stock in / out', path: '/inventory/add-stock' },
                     canInventoryManage && { label: 'Adjustments', sub: 'Stock adjustments', path: '/inventory/adjustments' },
                     canInventoryView && { label: 'Transfers', sub: 'Warehouse transfers', path: '/inventory/transfers' },
@@ -159,18 +158,6 @@ export default function Sidebar({ collapsed, onToggleCollapse, onCloseMobileNav,
                     <small>All products</small>
                   </span>
                 </NavLink>
-                {canInventoryView && (
-                  <NavLink
-                    to="/inventory"
-                    end
-                    className={({ isActive }) => `sub ${isActive ? 'active' : ''}`}
-                  >
-                    <span>
-                      Overview
-                      <small>Stock overview</small>
-                    </span>
-                  </NavLink>
-                )}
                 {canInventoryManage && (
                   <>
                     <NavLink

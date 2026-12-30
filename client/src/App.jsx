@@ -17,7 +17,6 @@ const BusinessSelectPage = lazy(() => import('./pages/Businesses/BusinessSelectP
 const DashboardPage = lazy(() => import('./pages/Dashboard/DashboardPage/DashboardPage'));
 const ProductsPage = lazy(() => import('./pages/Products/ProductsPage/ProductsPage'));
 const WarehousesPage = lazy(() => import('./pages/Inventory/WarehousesPage/WarehousesPage'));
-const StockOverviewPage = lazy(() => import('./pages/Inventory/StockOverviewPage/StockOverviewPage'));
 const StockOperationsPage = lazy(() => import('./pages/Inventory/StockOperationsPage/StockOperationsPage'));
 const StockAdjustmentsPage = lazy(() => import('./pages/Inventory/StockAdjustmentsPage/StockAdjustmentsPage'));
 const TransfersPage = lazy(() => import('./pages/Inventory/TransfersPage/TransfersPage'));
@@ -100,7 +99,6 @@ function App() {
                 </Route>
 
                 <Route element={<RequirePermission permission="inventory.view" />}>
-                  <Route path="/inventory" element={<StockOverviewPage />} />
                   <Route path="/inventory/transfers" element={<TransfersPage />} />
                   <Route path="/inventory/movements" element={<MovementHistoryPage />} />
                   <Route path="/inventory/reports" element={<InventoryReportsPage />} />
