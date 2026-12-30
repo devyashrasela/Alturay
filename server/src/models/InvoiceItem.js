@@ -29,7 +29,7 @@ module.exports = (sequelize) => {
       allowNull: false,
     },
     quantity: {
-      type: DataTypes.INTEGER,
+      type: DataTypes.DECIMAL(18, 4),
       allowNull: false,
       defaultValue: 1,
     },

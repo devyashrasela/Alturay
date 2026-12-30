@@ -180,7 +180,7 @@ const render = (doc, invoice, business, ctx = {}) => {
 
     doc.font(FONT.regular).fontSize(9).fillColor('#1F2937');
     doc.text(moneyFmt(item.unit_price, cur), colX[1], rY + 6, { width: colW.price - cellPad, align: 'right' });
-    doc.text(String(item.quantity), colX[2], rY + 6, { width: colW.qty, align: 'center' });
+    doc.text(String(Number(item.quantity)), colX[2], rY + 6, { width: colW.qty, align: 'center' });
     doc.font(FONT.bold).text(moneyFmt(item.line_total, cur), colX[3], rY + 6, { width: colW.amount - cellPad, align: 'right' });
 
     doc.y = rY + rowH;
