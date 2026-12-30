@@ -18,6 +18,10 @@ module.exports = (sequelize) => {
     sku: {
       type: DataTypes.STRING(50),
       allowNull: true,
+      set(val) {
+        const trimmed = typeof val === 'string' ? val.trim() : val;
+        this.setDataValue('sku', trimmed || null);
+      },
     },
     description: {
       type: DataTypes.TEXT,
@@ -44,11 +48,28 @@ module.exports = (sequelize) => {
       allowNull: false,
       defaultValue: true,
     },
+    track_inventory: {
+      type: DataTypes.BOOLEAN,
+      allowNull: false,
+      defaultValue: false,
+    },
+    low_stock_threshold: {
+      type: DataTypes.DECIMAL(18, 4),
+      allowNull: false,
+      defaultValue: 0,
+    },
   }, {
     tableName: 'products',
     timestamps: true,
     underscored: true,
     paranoid: true, // Soft deletes — sets deleted_at instead of removing
+    indexes: [
+      {
+        unique: true,
+        name: 'uniq_products_business_sku',
+        fields: ['business_id', 'sku'],
+      },
+    ],
   });
 
   return Product;
