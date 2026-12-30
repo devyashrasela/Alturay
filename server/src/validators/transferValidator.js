@@ -13,6 +13,18 @@ const createTransferSchema = Joi.object({
     .messages({ 'array.min': 'At least one transfer item is required.' }),
 });
 
+const receiveItemSchema = Joi.object({
+  product_id: Joi.string().uuid().required(),
+  received_quantity: Joi.number().min(0).precision(4).default(0),
+  damaged_quantity: Joi.number().min(0).precision(4).default(0),
+});
+
+const receiveTransferSchema = Joi.object({
+  notes: Joi.string().trim().max(500).allow('', null),
+  items: Joi.array().items(receiveItemSchema).min(1),
+});
+
 module.exports = {
   createTransferSchema,
+  receiveTransferSchema,
 };

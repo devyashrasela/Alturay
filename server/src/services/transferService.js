@@ -183,7 +183,145 @@ async function dispatchTransfer({ businessId, transferId, userId = null }) {
   });
 }
 
+async function receiveTransfer({ businessId, transferId, items = null, notes = null, userId = null }) {
+  return sequelize.transaction(async (t) => {
+    const transfer = await StockTransfer.findOne({
+      where: { id: transferId, business_id: businessId },
+      transaction: t,
+      lock: t.LOCK.UPDATE,
+    });
+
+    if (!transfer) {
+      throw createAppError(404, 'NOT_FOUND', 'Stock transfer not found.');
+    }
+
+    if (transfer.status === 'completed' && (!items || items.length === 0)) {
+      return { transfer, idempotent: true };
+    }
+
+    if (!['in_transit', 'partially_received'].includes(transfer.status)) {
+      throw createAppError(
+        400,
+        'INVALID_TRANSITION',
+        `Cannot receive a transfer with status '${transfer.status}'.`
+      );
+    }
+
+    const dbItems = await StockTransferItem.findAll({
+      where: { transfer_id: transfer.id },
+      order: [['product_id', 'ASC']],
+      transaction: t,
+      lock: t.LOCK.UPDATE,
+    });
+
+    const itemMap = new Map(dbItems.map((it) => [it.product_id, it]));
+
+    // Build normalized receipt list: if items omitted, receive all remaining quantities
+    const receiptLines = [];
+    if (!items || items.length === 0) {
+      for (const dbItem of dbItems) {
+        const remScaled =
+          toScaled(dbItem.quantity) - toScaled(dbItem.received_quantity) - toScaled(dbItem.damaged_quantity);
+        if (remScaled > 0) {
+          receiptLines.push({
+            dbItem,
+            recScaled: remScaled,
+            dmgScaled: 0,
+          });
+        }
+      }
+    } else {
+      const seen = new Set();
+      for (const line of items) {
+        if (seen.has(line.product_id)) {
+          throw createAppError(400, 'DUPLICATE_PRODUCT', 'Duplicate product in receive payload.');
+        }
+        seen.add(line.product_id);
+
+        const dbItem = itemMap.get(line.product_id);
+        if (!dbItem) {
+          throw createAppError(
+            404,
+            'TRANSFER_ITEM_NOT_FOUND',
+            `Product ${line.product_id} is not part of this transfer.`
+          );
+        }
+
+        const recScaled = toScaled(line.received_quantity || 0);
+        const dmgScaled = toScaled(line.damaged_quantity || 0);
+        if (recScaled < 0 || dmgScaled < 0 || recScaled + dmgScaled <= 0) {
+          throw createAppError(
+            400,
+            'INVALID_QUANTITY',
+            'Received or damaged quantity must be greater than zero.'
+          );
+        }
+
+        const remScaled =
+          toScaled(dbItem.quantity) - toScaled(dbItem.received_quantity) - toScaled(dbItem.damaged_quantity);
+        if (recScaled + dmgScaled > remScaled) {
+          throw createAppError(
+            400,
+            'EXCEEDS_REMAINING_QUANTITY',
+            `Cannot receive/damage ${fromScaled(recScaled + dmgScaled)}; only ${fromScaled(remScaled)} remaining.`
+          );
+        }
+
+        receiptLines.push({ dbItem, recScaled, dmgScaled });
+      }
+    }
+
+    if (receiptLines.length === 0) {
+      throw createAppError(400, 'NOTHING_TO_RECEIVE', 'No remaining items to receive.');
+    }
+
+    for (const { dbItem, recScaled, dmgScaled } of receiptLines) {
+      if (recScaled > 0) {
+        await applyStockMovement({
+          businessId,
+          warehouseId: transfer.destination_warehouse_id,
+          productId: dbItem.product_id,
+          movementType: 'transfer_in',
+          deltaQuantity: fromScaled(recScaled),
+          notes: notes && notes.trim() ? notes.trim() : transfer.notes || null,
+          referenceType: 'stock_transfer',
+          referenceId: transfer.id,
+          userId,
+          transaction: t,
+        });
+      }
+
+      const nextReceived = fromScaled(toScaled(dbItem.received_quantity) + recScaled);
+      const nextDamaged = fromScaled(toScaled(dbItem.damaged_quantity) + dmgScaled);
+      await dbItem.update(
+        {
+          received_quantity: nextReceived,
+          damaged_quantity: nextDamaged,
+        },
+        { transaction: t }
+      );
+    }
+
+    const allResolved = dbItems.every((dbItem) => {
+      const rem =
+        toScaled(dbItem.quantity) - toScaled(dbItem.received_quantity) - toScaled(dbItem.damaged_quantity);
+      return rem <= 0;
+    });
+
+    await transfer.update(
+      {
+        status: allResolved ? 'completed' : 'partially_received',
+        completed_at: allResolved ? new Date() : null,
+      },
+      { transaction: t }
+    );
+
+    return { transfer, idempotent: false };
+  });
+}
+
 module.exports = {
   createTransfer,
   dispatchTransfer,
+  receiveTransfer,
 };
