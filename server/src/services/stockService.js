@@ -183,6 +183,113 @@ async function recordOpeningStock({
   return sequelize.transaction(run);
 }
 
+async function applyStockMovement({
+  businessId,
+  warehouseId,
+  productId,
+  movementType,
+  deltaQuantity,
+  unitCost = null,
+  notes = null,
+  referenceType = null,
+  referenceId = null,
+  userId = null,
+  requireActiveWarehouse = true,
+  requireTrackedProduct = true,
+  allowNegativeAvailable = false,
+  transaction: externalTx = null,
+}) {
+  const deltaScaled = toScaled(deltaQuantity);
+  if (deltaScaled === 0) {
+    throw createAppError(400, 'INVALID_QUANTITY', 'Stock movement quantity cannot be zero.');
+  }
+
+  const run = async (t) => {
+    await validateBusinessWarehouseAndProduct({
+      businessId,
+      warehouseId,
+      productId,
+      requireActiveWarehouse,
+      requireTrackedProduct,
+      transaction: t,
+    });
+
+    const stockLevel = await getOrCreateLockedStockLevel({
+      businessId,
+      warehouseId,
+      productId,
+      transaction: t,
+    });
+
+    const currentQtyScaled = toScaled(stockLevel.quantity);
+    const reservedScaled = toScaled(stockLevel.reserved_quantity);
+    const nextQtyScaled = currentQtyScaled + deltaScaled;
+    const nextAvailableScaled = nextQtyScaled - reservedScaled;
+
+    if (nextQtyScaled < 0 || (!allowNegativeAvailable && deltaScaled < 0 && nextAvailableScaled < 0)) {
+      throw createAppError(
+        400,
+        'INSUFFICIENT_STOCK',
+        `Insufficient available stock. Available: ${fromScaled(currentQtyScaled - reservedScaled)}, Requested: ${fromScaled(Math.abs(deltaScaled))}.`
+      );
+    }
+
+    await stockLevel.update({ quantity: fromScaled(nextQtyScaled) }, { transaction: t });
+
+    const movement = await StockMovement.create(
+      {
+        business_id: businessId,
+        warehouse_id: warehouseId,
+        product_id: productId,
+        movement_type: movementType,
+        quantity: fromScaled(deltaScaled),
+        unit_cost: unitCost !== undefined && unitCost !== null ? unitCost : null,
+        notes: notes && notes.trim() ? notes.trim() : null,
+        reference_type: referenceType,
+        reference_id: referenceId,
+        created_by: userId,
+      },
+      { transaction: t }
+    );
+
+    return { stockLevel, movement };
+  };
+
+  if (externalTx) return run(externalTx);
+  return sequelize.transaction(run);
+}
+
+async function recordStockIn({
+  businessId,
+  warehouseId,
+  productId,
+  quantity,
+  unitCost = null,
+  notes = null,
+  referenceType = 'manual',
+  referenceId = null,
+  userId = null,
+  transaction = null,
+}) {
+  if (toScaled(quantity) <= 0) {
+    throw createAppError(400, 'INVALID_QUANTITY', 'Stock in quantity must be greater than zero.');
+  }
+
+  return applyStockMovement({
+    businessId,
+    warehouseId,
+    productId,
+    movementType: 'stock_in',
+    deltaQuantity: quantity,
+    unitCost,
+    notes,
+    referenceType,
+    referenceId,
+    userId,
+    transaction,
+  });
+}
+
 module.exports = {
   toScaled,
   fromScaled,
@@ -190,4 +297,6 @@ module.exports = {
   validateBusinessWarehouseAndProduct,
   getOrCreateLockedStockLevel,
   recordOpeningStock,
+  applyStockMovement,
+  recordStockIn,
 };
