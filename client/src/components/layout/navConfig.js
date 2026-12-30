@@ -42,7 +42,7 @@ export const NAV_SECTIONS = [
         {
           label: 'Overview',
           items: [
-            { id: 'inv-dash', label: 'Overview', icon: 'gauge', path: '/inventory', perm: 'inventory.view', soon: true },
+            { id: 'inv-dash', label: 'Overview', icon: 'gauge', path: '/inventory', perm: 'inventory.view' },
           ],
         },
         {
@@ -56,7 +56,7 @@ export const NAV_SECTIONS = [
         {
           label: 'Locations',
           items: [
-            { id: 'wh', label: 'Warehouses', icon: 'wh', path: '/inventory/warehouses', perm: 'warehouse.view', soon: true },
+            { id: 'wh', label: 'Warehouses', icon: 'wh', path: '/inventory/warehouses', perm: 'warehouse.view' },
           ],
         },
         {
