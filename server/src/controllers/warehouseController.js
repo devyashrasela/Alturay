@@ -1,5 +1,6 @@
 const { Op } = require('sequelize');
 const { sequelize, Warehouse, Invoice } = require('../models');
+const { ensureDefaultWarehouse } = require('../services/warehouseService');
 
 const hasWarehouseDependencies = async (warehouseId, transaction) => {
   const invoiceCount = await Invoice.count({
@@ -315,6 +316,18 @@ exports.remove = async (req, res, next) => {
     return res.json({ success: true, data: { message: 'Warehouse deleted successfully.' } });
   } catch (error) {
     if (!t.finished) await t.rollback();
+    next(error);
+  }
+};
+
+exports.initializeDefault = async (req, res, next) => {
+  try {
+    const { warehouse, created } = await ensureDefaultWarehouse(req.businessId);
+    return res.status(created ? 201 : 200).json({
+      success: true,
+      data: { warehouse, created },
+    });
+  } catch (error) {
     next(error);
   }
 };
