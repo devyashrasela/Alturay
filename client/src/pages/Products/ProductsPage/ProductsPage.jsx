@@ -195,7 +195,7 @@ export default function ProductsPage() {
     {
       key: 'name',
       header: 'Product',
-      width: '26%',
+      width: '30%',
       render: (p) => (
         <div className="products-name-cell">
           <div className="products-name-title">{p.name}</div>
@@ -210,19 +210,13 @@ export default function ProductsPage() {
     {
       key: 'sku',
       header: 'SKU',
-      width: '12%',
+      width: '14%',
       render: (p) => p.sku || '–',
-    },
-    {
-      key: 'unit',
-      header: 'Unit',
-      width: '8%',
-      render: (p) => p.unit || 'pcs',
     },
     {
       key: 'cost_price',
       header: 'Cost Price',
-      width: '13%',
+      width: '15%',
       align: 'right',
       price: true,
       render: (p) =>
@@ -231,22 +225,15 @@ export default function ProductsPage() {
     {
       key: 'selling_price',
       header: 'Selling Price',
-      width: '13%',
+      width: '15%',
       align: 'right',
       price: true,
       render: (p) => formatCurrency(p.selling_price, activeBusiness?.currency),
     },
     {
-      key: 'tax_rate',
-      header: 'Tax %',
-      width: '8%',
-      tax: true,
-      render: (p) => `${p.tax_rate}%`,
-    },
-    {
       key: 'stock',
       header: 'Stock',
-      width: showActions ? '10%' : '20%',
+      width: showActions ? '14%' : '26%',
       render: (p) => {
         if (!p.track_inventory) {
           return <span className="products-stock-muted">Untracked</span>;
