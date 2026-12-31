@@ -252,6 +252,11 @@ export default function CreateInvoicePage() {
     [products]
   );
 
+  const selectedProductIds = useMemo(
+    () => new Set(items.map((it) => it.product_id).filter(Boolean)),
+    [items]
+  );
+
   const availByProductId = useMemo(() => {
     const map = new Map();
     const list = warehouseStockData?.data?.stock || [];
@@ -800,120 +805,125 @@ export default function CreateInvoicePage() {
 
             {items.map((item, i) => {
               const calc = totals.items[i] || {};
+              const prod = item.product_id ? productById.get(item.product_id) : null;
+              const showStockHint = Boolean(prod?.track_inventory && activeWarehouseId);
+              const avail = showStockHint ? (availByProductId.get(prod.id) ?? 0) : 0;
+              const qtyNum = parseFloat(item.quantity) || 0;
+              const over = showStockHint && qtyNum > avail;
+
               return (
-                <div className="inv-item-grid" key={i}>
-                  {/* 1. Item / Product */}
-                  <div className="inv-item-field">
-                    <span className="inv-item-field__label">Item / Product</span>
-                    <SearchableProductDropdown
-                      id={`item-prod-${i}`}
-                      products={products}
-                      currency={activeBusiness?.currency}
-                      productId={item.product_id}
-                      itemName={item.item_name}
-                      onChange={(selection) => handleSelectItem(i, selection)}
-                    />
-                  </div>
-
-                  {/* 2. Item Description beside product */}
-                  <div className="inv-item-field">
-                    <span className="inv-item-field__label">Description</span>
-                    <InputField
-                      placeholder="Description / details…"
-                      aria-label="Item description"
-                      value={item.description || ''}
-                      onChange={setItemField(i, 'description')}
-                      style={{ height: 36, fontSize: 13 }}
-                    />
-                  </div>
-
-                  {/* 3. Price */}
-                  <div className="inv-item-field">
-                    <span className="inv-item-field__label">Price</span>
-                    <InputField
-                      type="number"
-                      aria-label="Unit price"
-                      placeholder="0"
-                      value={item.unit_price}
-                      onChange={setItemField(i, 'unit_price')}
-                      style={{ height: 36, fontSize: 13 }}
-                    />
-                  </div>
-
-                  {/* 4. Qty */}
-                  <div className="inv-item-field">
-                    <span className="inv-item-field__label">Qty</span>
-                    <InputField
-                      type="number"
-                      aria-label="Quantity"
-                      min="0.0001"
-                      step="any"
-                      value={item.quantity}
-                      onChange={setItemField(i, 'quantity')}
-                      style={{ height: 36, fontSize: 13 }}
-                    />
-                    {(() => {
-                      const prod = item.product_id ? productById.get(item.product_id) : null;
-                      if (!prod?.track_inventory || !activeWarehouseId) return null;
-                      const avail = availByProductId.get(prod.id) ?? 0;
-                      const qtyNum = parseFloat(item.quantity) || 0;
-                      const over = qtyNum > avail;
-                      return (
-                        <span className={`inv-stock-hint ${over ? 'is-over' : ''}`}>
-                          Avail: {avail} {prod.unit || 'pcs'}
-                        </span>
-                      );
-                    })()}
-                  </div>
-
-                  {/* 5. Disc % */}
-                  <div className="inv-item-field">
-                    <span className="inv-item-field__label">Disc %</span>
-                    <InputField
-                      type="number"
-                      aria-label="Discount percent"
-                      min="0"
-                      max="100"
-                      value={item.item_discount_percent}
-                      onChange={setItemField(i, 'item_discount_percent')}
-                      style={{ height: 36, fontSize: 13 }}
-                    />
-                  </div>
-
-                  {/* 6. Tax % */}
-                  <div className="inv-item-field">
-                    <span className="inv-item-field__label">Tax %</span>
-                    <InputField
-                      type="number"
-                      aria-label="Tax rate"
-                      min="0"
-                      max="100"
-                      value={item.tax_rate}
-                      onChange={setItemField(i, 'tax_rate')}
-                      style={{ height: 36, fontSize: 13 }}
-                    />
-                  </div>
-
-                  {/* 7. Line Total */}
-                  <div className="inv-item-field">
-                    <span className="inv-item-field__label">Total</span>
-                    <div className="inv-item__total num">
-                      {formatCurrency(calc.line_total || 0, activeBusiness?.currency)}
+                <div className="inv-item-row" key={i}>
+                  <div className="inv-item-grid">
+                    {/* 1. Item / Product */}
+                    <div className="inv-item-field">
+                      <span className="inv-item-field__label">Item / Product</span>
+                      <SearchableProductDropdown
+                        id={`item-prod-${i}`}
+                        products={products.filter(
+                          (p) => p.id === item.product_id || !selectedProductIds.has(p.id)
+                        )}
+                        currency={activeBusiness?.currency}
+                        productId={item.product_id}
+                        itemName={item.item_name}
+                        onChange={(selection) => handleSelectItem(i, selection)}
+                      />
                     </div>
-                  </div>
 
-                  {/* 8. Delete */}
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    aria-label="Remove item"
-                    onClick={() => removeItem(i)}
-                    disabled={items.length === 1}
-                    style={{ color: 'var(--color-danger)', padding: 4 }}
-                  >
-                    <Trash2 size={15} />
-                  </Button>
+                    {/* 2. Item Description beside product */}
+                    <div className="inv-item-field">
+                      <span className="inv-item-field__label">Description</span>
+                      <InputField
+                        placeholder="Description / details…"
+                        aria-label="Item description"
+                        value={item.description || ''}
+                        onChange={setItemField(i, 'description')}
+                        style={{ height: 36, fontSize: 13 }}
+                      />
+                    </div>
+
+                    {/* 3. Price */}
+                    <div className="inv-item-field">
+                      <span className="inv-item-field__label">Price</span>
+                      <InputField
+                        type="number"
+                        aria-label="Unit price"
+                        placeholder="0"
+                        value={item.unit_price}
+                        onChange={setItemField(i, 'unit_price')}
+                        style={{ height: 36, fontSize: 13 }}
+                      />
+                    </div>
+
+                    {/* 4. Qty */}
+                    <div className="inv-item-field">
+                      <span className="inv-item-field__label">Qty</span>
+                      <InputField
+                        type="number"
+                        aria-label="Quantity"
+                        min="0.0001"
+                        step="any"
+                        value={item.quantity}
+                        onChange={setItemField(i, 'quantity')}
+                        style={{ height: 36, fontSize: 13 }}
+                      />
+                    </div>
+
+                    {/* 5. Disc % */}
+                    <div className="inv-item-field">
+                      <span className="inv-item-field__label">Disc %</span>
+                      <InputField
+                        type="number"
+                        aria-label="Discount percent"
+                        min="0"
+                        max="100"
+                        value={item.item_discount_percent}
+                        onChange={setItemField(i, 'item_discount_percent')}
+                        style={{ height: 36, fontSize: 13 }}
+                      />
+                    </div>
+
+                    {/* 6. Tax % */}
+                    <div className="inv-item-field">
+                      <span className="inv-item-field__label">Tax %</span>
+                      <InputField
+                        type="number"
+                        aria-label="Tax rate"
+                        min="0"
+                        max="100"
+                        value={item.tax_rate}
+                        onChange={setItemField(i, 'tax_rate')}
+                        style={{ height: 36, fontSize: 13 }}
+                      />
+                    </div>
+
+                    {/* 7. Line Total */}
+                    <div className="inv-item-field">
+                      <span className="inv-item-field__label">Total</span>
+                      <div className="inv-item__total num">
+                        {formatCurrency(calc.line_total || 0, activeBusiness?.currency)}
+                      </div>
+                    </div>
+
+                    {/* 8. Delete */}
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      aria-label="Remove item"
+                      onClick={() => removeItem(i)}
+                      disabled={items.length === 1}
+                      style={{ color: 'var(--color-danger)', padding: 4 }}
+                    >
+                      <Trash2 size={15} />
+                    </Button>
+                  </div>
+                  {showStockHint && (
+                    <div className="inv-item-stock-row">
+                      <span className={`inv-stock-hint ${over ? 'is-over' : ''}`}>
+                        Avail: {avail} {prod.unit || 'pcs'}
+                      </span>
+                    </div>
+                  )}
                 </div>
               );
             })}

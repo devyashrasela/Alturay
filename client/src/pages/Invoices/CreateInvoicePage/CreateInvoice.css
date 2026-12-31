@@ -221,9 +221,21 @@
   font-size: 13.5px;
 }
 
+.inv-item-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.inv-item-stock-row {
+  display: grid;
+  grid-template-columns: minmax(170px, 2fr) minmax(170px, 2fr) 95px 1fr;
+  gap: var(--space-2);
+}
+
 .inv-stock-hint {
+  grid-column: 4 / -1;
   display: block;
-  margin-top: 3px;
   font-size: 11px;
   color: var(--muted);
 }
@@ -231,4 +243,10 @@
 .inv-stock-hint.is-over {
   color: var(--danger, #dc2626);
   font-weight: 600;
+}
+
+@media (max-width: 768px) {
+  .inv-item-stock-row {
+    display: block;
+  }
 }
