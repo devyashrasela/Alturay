@@ -438,6 +438,22 @@ export default function CreateInvoicePage() {
       return;
     }
 
+    for (const it of items) {
+      const prod = it.product_id ? productById.get(it.product_id) : null;
+      if (!prod?.track_inventory || !activeWarehouseId) continue;
+      const avail = availByProductId.get(prod.id) ?? 0;
+      const qty = parseFloat(it.quantity) || 0;
+      if (qty > avail) {
+        dispatch(
+          addToast({
+            type: 'error',
+            message: `Insufficient stock for "${prod.name}". Available: ${avail} ${prod.unit || 'pcs'}, Requested: ${qty}.`,
+          })
+        );
+        return;
+      }
+    }
+
     try {
       const hasShippingData = showShippingAddress && Object.values(form.shipping_address).some((v) => Boolean(v?.trim()));
       const resolvedShipping = hasShippingData ? form.shipping_address : null;
@@ -861,7 +877,10 @@ export default function CreateInvoicePage() {
                         type="number"
                         aria-label="Quantity"
                         min="0.0001"
+                        max={showStockHint ? avail : undefined}
                         step="any"
+                        error={over}
+                        className={over ? 'inv-qty-input--over' : ''}
                         value={item.quantity}
                         onChange={setItemField(i, 'quantity')}
                         style={{ height: 36, fontSize: 13 }}

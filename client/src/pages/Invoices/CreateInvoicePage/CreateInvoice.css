@@ -229,20 +229,28 @@
 
 .inv-item-stock-row {
   display: grid;
-  grid-template-columns: minmax(170px, 2fr) minmax(170px, 2fr) 95px 1fr;
+  grid-template-columns: minmax(170px, 2fr) minmax(170px, 2fr) 95px 65px 65px 65px 95px 36px;
   gap: var(--space-2);
 }
 
 .inv-stock-hint {
-  grid-column: 4 / -1;
+  grid-column: 4 / span 3;
   display: block;
   font-size: 11px;
   color: var(--muted);
+  white-space: nowrap;
 }
 
 .inv-stock-hint.is-over {
   color: var(--danger, #dc2626);
   font-weight: 600;
+}
+
+.inv-qty-input--over,
+.inv-qty-input--over:focus {
+  border-color: var(--danger, #dc2626) !important;
+  color: var(--danger, #dc2626) !important;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--danger, #dc2626) 20%, transparent);
 }
 
 @media (max-width: 768px) {
