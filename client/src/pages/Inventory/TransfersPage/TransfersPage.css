@@ -70,15 +70,19 @@
   font-size: 13px;
 }
 
+.act .tr-action-btn,
 .tr-action-btn {
+  width: auto;
+  height: 28px;
   background: transparent;
   border: 1px solid var(--border);
   color: var(--text);
   border-radius: 7px;
-  padding: 4px 9px;
+  padding: 0 10px;
   font-size: 12px;
   font-weight: 500;
   cursor: pointer;
+  white-space: nowrap;
 }
 
 .tr-action-btn:hover {

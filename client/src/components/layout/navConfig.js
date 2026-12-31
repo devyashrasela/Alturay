@@ -40,12 +40,6 @@ export const NAV_SECTIONS = [
       },
       groups: [
         {
-          label: 'Overview',
-          items: [
-            { id: 'inv-dash', label: 'Overview', icon: 'gauge', path: '/inventory', perm: 'inventory.view' },
-          ],
-        },
-        {
           label: 'Stock',
           items: [
             { id: 'add-stock', label: 'Stock in / out', icon: 'plus', path: '/inventory/add-stock', perm: 'inventory.manage' },

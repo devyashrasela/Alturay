@@ -354,6 +354,75 @@ async function recordStockAdjustment({
   });
 }
 
+async function recordBulkStockOperation({
+  businessId,
+  warehouseId,
+  mode,
+  items,
+  notes = null,
+  userId = null,
+}) {
+  if (!['in', 'out', 'opening'].includes(mode)) {
+    throw createAppError(400, 'INVALID_MODE', "Mode must be 'in', 'out', or 'opening'.");
+  }
+  if (!Array.isArray(items) || items.length === 0) {
+    throw createAppError(400, 'ITEMS_REQUIRED', 'At least one product line is required.');
+  }
+
+  const seen = new Set();
+  for (const item of items) {
+    if (seen.has(item.product_id)) {
+      throw createAppError(400, 'DUPLICATE_PRODUCT', 'Each product may only appear once per batch.');
+    }
+    seen.add(item.product_id);
+  }
+
+  const sortedItems = [...items].sort((a, b) => a.product_id.localeCompare(b.product_id));
+
+  return sequelize.transaction(async (t) => {
+    const results = [];
+    for (const item of sortedItems) {
+      if (mode === 'opening') {
+        const res = await recordOpeningStock({
+          businessId,
+          warehouseId,
+          productId: item.product_id,
+          quantity: item.quantity,
+          unitCost: item.unit_cost ?? null,
+          notes,
+          userId,
+          transaction: t,
+        });
+        results.push(res);
+      } else if (mode === 'in') {
+        const res = await recordStockIn({
+          businessId,
+          warehouseId,
+          productId: item.product_id,
+          quantity: item.quantity,
+          unitCost: item.unit_cost ?? null,
+          notes,
+          userId,
+          transaction: t,
+        });
+        results.push(res);
+      } else {
+        const res = await recordStockOut({
+          businessId,
+          warehouseId,
+          productId: item.product_id,
+          quantity: item.quantity,
+          notes,
+          userId,
+          transaction: t,
+        });
+        results.push(res);
+      }
+    }
+    return results;
+  });
+}
+
 module.exports = {
   toScaled,
   fromScaled,
@@ -365,4 +434,5 @@ module.exports = {
   recordStockIn,
   recordStockOut,
   recordStockAdjustment,
+  recordBulkStockOperation,
 };

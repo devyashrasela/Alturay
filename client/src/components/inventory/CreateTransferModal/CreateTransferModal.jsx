@@ -2,6 +2,7 @@ import { useState, useMemo } from 'react';
 import { useDispatch } from 'react-redux';
 import { useGetWarehousesQuery } from '../../../store/api/warehouseApi';
 import { useGetProductsQuery } from '../../../store/api/productApi';
+import { useGetWarehouseStockQuery } from '../../../store/api/inventoryApi';
 import { useCreateTransferMutation } from '../../../store/api/transferApi';
 import { addToast } from '../../../store/slices/uiSlice';
 import Modal from '../../ui/Modal/Modal';
@@ -36,6 +37,30 @@ function CreateTransferForm({ businessId, onClose }) {
 
   const effectiveSourceId = sourceId || warehouses[0]?.id || '';
   const effectiveDestId = destId || warehouses.find((w) => w.id !== effectiveSourceId)?.id || '';
+
+  const { data: sourceStockData } = useGetWarehouseStockQuery(
+    { businessId, warehouseId: effectiveSourceId, limit: 200 },
+    { skip: !businessId || !effectiveSourceId }
+  );
+
+  const availByProductId = useMemo(() => {
+    const map = new Map();
+    const list = sourceStockData?.data?.stock || [];
+    for (const row of list) {
+      if (row?.product?.id) map.set(row.product.id, row.available_quantity);
+    }
+    return map;
+  }, [sourceStockData]);
+
+  const productById = useMemo(
+    () => new Map(trackedProducts.map((p) => [p.id, p])),
+    [trackedProducts]
+  );
+
+  const selectedProductIds = useMemo(
+    () => new Set(items.map((it) => it.product_id).filter(Boolean)),
+    [items]
+  );
 
   const updateItem = (idx, field, val) => {
     setItems((prev) => prev.map((it, i) => (i === idx ? { ...it, [field]: val } : it)));
@@ -121,46 +146,63 @@ function CreateTransferForm({ businessId, onClose }) {
             type="button"
             variant="secondary"
             size="sm"
+            disabled={trackedProducts.length > 0 && items.length >= trackedProducts.length}
             onClick={() => setItems((prev) => [...prev, { product_id: '', quantity: '1' }])}
           >
-            Add line
+            Add Item
           </Button>
         </div>
 
-        {items.map((item, idx) => (
-          <div className="tr-item-row" key={idx}>
-            <SearchableSelectDropdown
-              id={`tr-item-prod-${idx}`}
-              value={item.product_id}
-              onChange={(val) => updateItem(idx, 'product_id', val)}
-              options={trackedProducts.map((p) => ({
-                value: p.id,
-                label: `${p.name}${p.sku ? ` (${p.sku})` : ''}`,
-              }))}
-              placeholder="Select tracked product..."
-              searchPlaceholder="Search products..."
-              clearable
-            />
+        {items.map((item, idx) => {
+          const prod = item.product_id ? productById.get(item.product_id) : null;
+          const avail = prod ? (availByProductId.get(prod.id) ?? 0) : 0;
+          const qtyNum = parseFloat(item.quantity) || 0;
+          const over = Boolean(prod && qtyNum > avail);
 
-            <InputField
-              type="number"
-              min="0.0001"
-              step="any"
-              value={item.quantity}
-              onChange={(e) => updateItem(idx, 'quantity', e.target.value)}
-            />
+          return (
+            <div className="tr-item-group" key={idx}>
+              <div className="tr-item-row">
+                <SearchableSelectDropdown
+                  id={`tr-item-prod-${idx}`}
+                  value={item.product_id}
+                  onChange={(val) => updateItem(idx, 'product_id', val)}
+                  options={trackedProducts
+                    .filter((p) => p.id === item.product_id || !selectedProductIds.has(p.id))
+                    .map((p) => ({
+                      value: p.id,
+                      label: `${p.name}${p.sku ? ` (${p.sku})` : ''}`,
+                    }))}
+                  placeholder="Select tracked product..."
+                  searchPlaceholder="Search products..."
+                  clearable
+                />
 
-            {items.length > 1 && (
-              <button
-                type="button"
-                className="tr-remove-btn"
-                onClick={() => setItems((prev) => prev.filter((_, i) => i !== idx))}
-              >
-                ×
-              </button>
-            )}
-          </div>
-        ))}
+                <InputField
+                  type="number"
+                  min="0.0001"
+                  step="any"
+                  value={item.quantity}
+                  onChange={(e) => updateItem(idx, 'quantity', e.target.value)}
+                />
+
+                {items.length > 1 && (
+                  <button
+                    type="button"
+                    className="tr-remove-btn"
+                    onClick={() => setItems((prev) => prev.filter((_, i) => i !== idx))}
+                  >
+                    ×
+                  </button>
+                )}
+              </div>
+              {prod && (
+                <div className={`tr-item-avail ${over ? 'tr-item-avail--over' : ''}`}>
+                  Available: {avail} {prod.unit || 'pcs'}
+                </div>
+              )}
+            </div>
+          );
+        })}
       </div>
 
       <FormField label="Notes (optional)">
@@ -185,7 +227,7 @@ function CreateTransferForm({ businessId, onClose }) {
 
 export default function CreateTransferModal({ isOpen, onClose, businessId }) {
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="New Stock Transfer" size="md">
+    <Modal isOpen={isOpen} onClose={onClose} title="New Stock Transfer" size="lg">
       {isOpen && <CreateTransferForm businessId={businessId} onClose={onClose} />}
     </Modal>
   );

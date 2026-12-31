@@ -5,14 +5,16 @@ import {
   useDispatchTransferMutation,
   useCancelTransferMutation,
 } from '../../../store/api/transferApi';
-import { addToast } from '../../../store/slices/uiSlice';
+import { addToast, openDock, closeDock } from '../../../store/slices/uiSlice';
 import { usePermissions } from '../../../hooks/usePermissions';
 import DataTable from '../../../components/ui/DataTable';
 import Button from '../../../components/ui/Button/Button';
 import Icon from '../../../components/ui/Icon/Icon';
+import { formatDate } from '../../../utils/formatDate';
 import SearchableSelectDropdown from '../../../components/ui/Select/SearchableSelectDropdown/SearchableSelectDropdown';
 import CreateTransferModal from '../../../components/inventory/CreateTransferModal/CreateTransferModal';
 import ReceiveTransferModal from '../../../components/inventory/ReceiveTransferModal/ReceiveTransferModal';
+import ConfirmDialog from '../../../components/ui/ConfirmDialog/ConfirmDialog';
 import './TransfersPage.css';
 
 const STATUS_LABELS = {
@@ -26,39 +28,57 @@ const STATUS_LABELS = {
 export default function TransfersPage() {
   const dispatch = useDispatch();
   const { activeBusinessId } = useSelector((s) => s.business);
+  const { dock } = useSelector((s) => s.ui);
   const { can } = usePermissions();
   const canManage = can('inventory.manage');
+  const selectedTransferId = dock?.open && dock?.type === 'transfer' ? dock.data?.id : null;
+
+  const handleRowClick = (tr) => {
+    if (selectedTransferId === tr.id) {
+      dispatch(closeDock());
+    } else {
+      dispatch(openDock({ type: 'transfer', data: tr }));
+    }
+  };
 
   const [page, setPage] = useState(1);
   const [statusFilter, setStatusFilter] = useState('');
   const [showCreate, setShowCreate] = useState(false);
   const [receiveTarget, setReceiveTarget] = useState(null);
+  const [confirmAction, setConfirmAction] = useState(null);
 
   const { data, isLoading } = useGetTransfersQuery(
     { businessId: activeBusinessId, page, status: statusFilter || undefined },
     { skip: !activeBusinessId }
   );
-  const [dispatchTransfer] = useDispatchTransferMutation();
-  const [cancelTransfer] = useCancelTransferMutation();
+  const [dispatchTransfer, { isLoading: dispatching }] = useDispatchTransferMutation();
+  const [cancelTransfer, { isLoading: cancelling }] = useCancelTransferMutation();
 
   const transfers = data?.data?.transfers || [];
   const meta = data?.meta || {};
 
-  const handleDispatch = async (tr) => {
-    try {
-      await dispatchTransfer({ businessId: activeBusinessId, transferId: tr.id }).unwrap();
-      dispatch(addToast({ type: 'success', message: 'Transfer dispatched.' }));
-    } catch (err) {
-      dispatch(addToast({ type: 'error', message: err?.data?.error?.message || 'Dispatch failed.' }));
-    }
-  };
+  const handleConfirmAction = async () => {
+    if (!confirmAction) return;
+    const { type, transfer: tr } = confirmAction;
 
-  const handleCancel = async (tr) => {
+    if (type === 'receive') {
+      setConfirmAction(null);
+      setReceiveTarget(tr);
+      return;
+    }
+
     try {
-      await cancelTransfer({ businessId: activeBusinessId, transferId: tr.id }).unwrap();
-      dispatch(addToast({ type: 'success', message: 'Transfer cancelled.' }));
+      if (type === 'dispatch') {
+        await dispatchTransfer({ businessId: activeBusinessId, transferId: tr.id }).unwrap();
+        dispatch(addToast({ type: 'success', message: 'Transfer dispatched.' }));
+      } else if (type === 'cancel') {
+        await cancelTransfer({ businessId: activeBusinessId, transferId: tr.id }).unwrap();
+        dispatch(addToast({ type: 'success', message: 'Transfer cancelled.' }));
+      }
+      setConfirmAction(null);
     } catch (err) {
-      dispatch(addToast({ type: 'error', message: err?.data?.error?.message || 'Cancel failed.' }));
+      const fallback = type === 'dispatch' ? 'Dispatch failed.' : 'Cancel failed.';
+      dispatch(addToast({ type: 'error', message: err?.data?.error?.message || fallback }));
     }
   };
 
@@ -66,7 +86,7 @@ export default function TransfersPage() {
     {
       key: 'route',
       header: 'Route',
-      width: '28%',
+      width: canManage ? '42%' : '56%',
       render: (tr) => (
         <div>
           <div style={{ fontWeight: 500, color: 'var(--text)' }}>
@@ -79,18 +99,9 @@ export default function TransfersPage() {
       ),
     },
     {
-      key: 'items',
-      header: 'Items',
-      width: '24%',
-      render: (tr) => {
-        const list = tr.items || [];
-        return list.map((it) => `${it.product?.name || 'Item'} (${Number(it.received_quantity)}/${Number(it.quantity)})`).join(', ');
-      },
-    },
-    {
       key: 'status',
       header: 'Status',
-      width: '16%',
+      width: canManage ? '20%' : '24%',
       render: (tr) => (
         <span className={`tr-status-pill tr-status--${tr.status}`}>
           {STATUS_LABELS[tr.status] || tr.status}
@@ -100,8 +111,11 @@ export default function TransfersPage() {
     {
       key: 'created_at',
       header: 'Created',
-      width: '14%',
-      render: (tr) => new Date(tr.created_at).toLocaleDateString(),
+      width: canManage ? '18%' : '20%',
+      render: (tr) => {
+        const raw = tr.createdAt || tr.created_at;
+        return raw ? formatDate(raw) : '—';
+      },
     },
     ...(canManage
       ? [
@@ -116,7 +130,10 @@ export default function TransfersPage() {
                   <button
                     type="button"
                     className="tr-action-btn"
-                    onClick={() => handleDispatch(tr)}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setConfirmAction({ type: 'dispatch', transfer: tr });
+                    }}
                   >
                     Dispatch
                   </button>
@@ -125,7 +142,10 @@ export default function TransfersPage() {
                   <button
                     type="button"
                     className="tr-action-btn"
-                    onClick={() => setReceiveTarget(tr)}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setConfirmAction({ type: 'receive', transfer: tr });
+                    }}
                   >
                     Receive
                   </button>
@@ -134,7 +154,10 @@ export default function TransfersPage() {
                   <button
                     type="button"
                     className="tr-action-btn"
-                    onClick={() => handleCancel(tr)}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setConfirmAction({ type: 'cancel', transfer: tr });
+                    }}
                   >
                     Cancel
                   </button>
@@ -154,7 +177,7 @@ export default function TransfersPage() {
           <p>Move tracked stock between warehouses with full in-transit and partial receipt tracking.</p>
         </div>
         {canManage && (
-          <Button onClick={() => setShowCreate(true)}>
+          <Button size="sm" onClick={() => setShowCreate(true)}>
             <Icon name="plus" size={14} />
             New transfer
           </Button>
@@ -195,6 +218,8 @@ export default function TransfersPage() {
           }}
           columns={columns}
           data={transfers}
+          onRowClick={handleRowClick}
+          selectedId={selectedTransferId}
         />
 
         <DataTable.Pagination
@@ -216,6 +241,35 @@ export default function TransfersPage() {
         onClose={() => setReceiveTarget(null)}
         businessId={activeBusinessId}
         transfer={receiveTarget}
+      />
+
+      <ConfirmDialog
+        isOpen={Boolean(confirmAction)}
+        onClose={() => setConfirmAction(null)}
+        onConfirm={handleConfirmAction}
+        loading={dispatching || cancelling}
+        title={
+          confirmAction?.type === 'dispatch'
+            ? 'Dispatch Stock Transfer'
+            : confirmAction?.type === 'receive'
+              ? 'Receive Stock Transfer'
+              : 'Cancel Stock Transfer'
+        }
+        message={
+          confirmAction?.type === 'dispatch'
+            ? `Dispatch transfer ${confirmAction.transfer?.sourceWarehouse?.code || ''} → ${confirmAction.transfer?.destinationWarehouse?.code || ''}? Stock will be deducted from the source warehouse.`
+            : confirmAction?.type === 'receive'
+              ? `Proceed to receive stock for transfer ${confirmAction.transfer?.sourceWarehouse?.code || ''} → ${confirmAction.transfer?.destinationWarehouse?.code || ''}?`
+              : `Cancel transfer ${confirmAction?.transfer?.sourceWarehouse?.code || ''} → ${confirmAction?.transfer?.destinationWarehouse?.code || ''}? This action cannot be undone.`
+        }
+        confirmLabel={
+          confirmAction?.type === 'dispatch'
+            ? 'Dispatch'
+            : confirmAction?.type === 'receive'
+              ? 'Proceed to Receive'
+              : 'Cancel Transfer'
+        }
+        confirmVariant={confirmAction?.type === 'cancel' ? 'danger' : 'primary'}
       />
     </div>
   );

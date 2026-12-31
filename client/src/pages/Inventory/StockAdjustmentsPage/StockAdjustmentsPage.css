@@ -1,15 +1,28 @@
 .stock-adj-page {
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 20px;
   width: 100%;
+}
+
+.stock-adj-page .ph {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.stock-adj-page .ph-left {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
 
 .stock-adj-page .ph h1 {
   font-size: 24px;
   font-weight: 600;
   letter-spacing: -0.02em;
-  margin: 0 0 4px 0;
+  margin: 0;
   color: var(--text);
 }
 
@@ -17,40 +30,6 @@
   margin: 0;
   font-size: 14px;
   color: var(--muted);
-}
-
-.stock-adj-card {
-  background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 20px;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.stock-adj-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.stock-adj-select {
-  width: 100%;
-  height: 38px;
-  padding: 0 10px;
-  border-radius: 8px;
-  border: 1px solid var(--border);
-  background: var(--panel-2);
-  color: var(--text);
-  font-size: 13.5px;
-}
-
-.stock-adj-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
 }
 
 .stock-adj-delta--pos {
@@ -63,19 +42,9 @@
   font-weight: 600;
 }
 
-@media (max-width: 1024px) {
-  .stock-adj-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
 @media (max-width: 640px) {
-  .stock-adj-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .stock-adj-footer {
+  .stock-adj-page .ph {
     flex-direction: column;
-    align-items: stretch;
+    align-items: flex-start;
   }
 }

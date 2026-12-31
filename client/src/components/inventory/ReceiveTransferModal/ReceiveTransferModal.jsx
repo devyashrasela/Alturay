@@ -70,7 +70,8 @@ function ReceiveTransferBody({ businessId, transfer, onClose }) {
 
   return (
     <form className="recv-modal-form" onSubmit={handleSubmit}>
-      <table className="recv-table">
+      <div className="recv-table-wrap">
+        <table className="recv-table">
         <thead>
           <tr>
             <th>Product</th>
@@ -112,6 +113,7 @@ function ReceiveTransferBody({ businessId, transfer, onClose }) {
           ))}
         </tbody>
       </table>
+      </div>
 
       <FormField label="Receiving Notes (optional)">
         <InputField
@@ -135,7 +137,7 @@ function ReceiveTransferBody({ businessId, transfer, onClose }) {
 
 export default function ReceiveTransferModal({ isOpen, onClose, businessId, transfer }) {
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="Receive Transfer Items" size="md">
+    <Modal isOpen={isOpen} onClose={onClose} title="Receive Transfer Items" size="lg">
       {isOpen && transfer && (
         <ReceiveTransferBody
           key={transfer.id}

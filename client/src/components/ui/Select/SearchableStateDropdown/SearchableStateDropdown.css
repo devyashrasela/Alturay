@@ -1,6 +1,7 @@
 .searchable-select {
   position: relative;
   width: 100%;
+  min-width: 0;
 }
 
 .searchable-select--open {
@@ -9,11 +10,13 @@
 
 .searchable-select__trigger {
   width: 100%;
+  height: 40px;
   min-height: 40px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 8px 12px;
+  gap: 8px;
+  padding: 0 12px;
   background: var(--color-bg-input, var(--panel));
   border: 1px solid var(--color-border, var(--border));
   border-radius: var(--radius-md, 8px);
@@ -41,17 +44,26 @@
 
 .searchable-select__placeholder {
   color: var(--color-text-muted, var(--muted));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
 }
 
 .searchable-select__value {
   font-weight: 500;
   color: var(--color-text-primary, var(--text));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
 }
 
 .searchable-select__trigger-actions {
   display: flex;
   align-items: center;
   gap: 6px;
+  flex-shrink: 0;
   color: var(--color-text-muted, var(--muted));
 }
 

@@ -235,6 +235,8 @@ tbody tr.invoices-row--selected td {
   border-bottom-color: var(--accent) !important;
 }
 
+.db th.num,
+th.num,
 .num {
   text-align: right;
   font-variant-numeric: tabular-nums;

@@ -7,6 +7,7 @@ const {
   stockInSchema,
   stockOutSchema,
   stockAdjustmentSchema,
+  bulkStockSchema,
 } = require('../validators/stockValidator');
 
 router.get('/', requirePermission('inventory.view'), stockController.listStock);
@@ -15,6 +16,7 @@ router.get('/warehouses/:warehouseId', requirePermission('inventory.view'), stoc
 router.post('/opening', requirePermission('inventory.manage'), validate(openingStockSchema), stockController.openingStock);
 router.post('/in', requirePermission('inventory.manage'), validate(stockInSchema), stockController.stockIn);
 router.post('/out', requirePermission('inventory.manage'), validate(stockOutSchema), stockController.stockOut);
+router.post('/bulk', requirePermission('inventory.manage'), validate(bulkStockSchema), stockController.bulkStock);
 router.post('/adjustments', requirePermission('inventory.manage'), validate(stockAdjustmentSchema), stockController.adjustStock);
 router.get('/adjustments', requirePermission('inventory.view'), stockController.listAdjustments);
 

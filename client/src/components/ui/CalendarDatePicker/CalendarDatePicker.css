@@ -1,0 +1,232 @@
+.cal-picker {
+  position: relative;
+  width: 100%;
+}
+
+.cal-picker__trigger {
+  width: 100%;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 12px;
+  background: var(--color-bg-input, var(--panel));
+  border: 1px solid var(--color-border, var(--border));
+  border-radius: var(--radius-md, 8px);
+  font-size: 13.5px;
+  font-family: inherit;
+  color: var(--text);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  outline: none;
+}
+
+.cal-picker--compact .cal-picker__trigger {
+  height: 34px;
+  padding: 0 10px;
+  font-size: 13px;
+}
+
+.cal-picker__trigger:hover {
+  border-color: var(--color-focus, var(--icon));
+}
+
+.cal-picker__trigger--open,
+.cal-picker__trigger:focus-visible {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 25%, transparent);
+}
+
+.cal-picker__trigger--error {
+  border-color: var(--danger, #ef4444);
+}
+
+.cal-picker__value {
+  font-weight: 500;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.cal-picker__placeholder {
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.cal-picker__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  color: var(--muted);
+}
+
+.cal-picker__clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px;
+  border-radius: 4px;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.cal-picker__clear:hover {
+  color: var(--text);
+}
+
+.cal-picker__popover {
+  width: 284px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 14px 32px -6px rgba(0, 0, 0, 0.45);
+  padding: 12px;
+  user-select: none;
+  animation: calPopIn 0.14s ease-out;
+}
+
+@keyframes calPopIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.cal-picker__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.cal-picker__month {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.cal-picker__nav {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--panel-2);
+  color: var(--text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.cal-picker__nav:hover {
+  background: var(--hover);
+}
+
+.cal-picker__weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  margin-bottom: 4px;
+}
+
+.cal-picker__weekday {
+  text-align: center;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+  padding: 4px 0;
+}
+
+.cal-picker__grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+}
+
+.cal-picker__day {
+  height: 32px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text);
+  font-size: 12.5px;
+  font-family: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.cal-picker__day:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.cal-picker__day--outside {
+  color: var(--muted);
+  opacity: 0.45;
+}
+
+.cal-picker__day--today {
+  border-color: var(--accent);
+}
+
+.cal-picker__day--selected {
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+
+.cal-picker__day--selected:hover:not(:disabled) {
+  background: var(--accent);
+  filter: brightness(1.08);
+}
+
+.cal-picker__day:disabled {
+  opacity: 0.28;
+  cursor: not-allowed;
+}
+
+.cal-picker__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.cal-picker__foot-btn {
+  background: transparent;
+  border: none;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 3px 6px;
+  border-radius: 6px;
+}
+
+.cal-picker__foot-btn:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.cal-picker__foot-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.cal-picker__foot-btn--muted {
+  color: var(--muted);
+}

@@ -7,7 +7,7 @@ import {
   useSetDefaultWarehouseMutation,
   useDeleteWarehouseMutation,
 } from '../../../store/api/warehouseApi';
-import { addToast } from '../../../store/slices/uiSlice';
+import { addToast, openDock, closeDock } from '../../../store/slices/uiSlice';
 import { usePermissions } from '../../../hooks/usePermissions';
 import DataTable from '../../../components/ui/DataTable';
 import ConfirmDialog from '../../../components/ui/ConfirmDialog/ConfirmDialog';
@@ -19,7 +19,17 @@ import './WarehousesPage.css';
 export default function WarehousesPage() {
   const dispatch = useDispatch();
   const { activeBusinessId, activeBusiness } = useSelector((s) => s.business);
+  const { dock } = useSelector((s) => s.ui);
   const { can } = usePermissions();
+  const selectedWarehouseId = dock?.open && dock?.type === 'warehouse' ? dock.data?.id : null;
+
+  const handleRowClick = (wh) => {
+    if (selectedWarehouseId === wh.id) {
+      dispatch(closeDock());
+    } else {
+      dispatch(openDock({ type: 'warehouse', data: wh }));
+    }
+  };
 
   const canCreate = can('warehouse.create');
   const canUpdate = can('warehouse.update');
@@ -99,7 +109,7 @@ export default function WarehousesPage() {
     {
       key: 'name',
       header: 'Warehouse',
-      width: '28%',
+      width: '24%',
       render: (wh) => (
         <div className="wh-name-cell">
           <span className="wh-name-title">{wh.name}</span>
@@ -110,13 +120,13 @@ export default function WarehousesPage() {
     {
       key: 'code',
       header: 'Code',
-      width: '14%',
+      width: '12%',
       render: (wh) => <span className="wh-code">{wh.code}</span>,
     },
     {
       key: 'address',
       header: 'Address',
-      width: '24%',
+      width: '22%',
       render: (wh) => wh.address || '–',
     },
     {
@@ -134,7 +144,7 @@ export default function WarehousesPage() {
           {
             key: 'actions',
             header: 'Actions',
-            width: '22%',
+            width: '30%',
             align: 'right',
             render: (wh) => (
               <DataTable.RowActions>
@@ -201,6 +211,7 @@ export default function WarehousesPage() {
         <div className="actions">
           {canCreate && (
             <Button
+              size="sm"
               onClick={() => {
                 setEditWarehouse(null);
                 setShowModal(true);
@@ -243,6 +254,8 @@ export default function WarehousesPage() {
           }}
           columns={columns}
           data={warehouses}
+          onRowClick={handleRowClick}
+          selectedId={selectedWarehouseId}
         />
 
         <DataTable.Pagination

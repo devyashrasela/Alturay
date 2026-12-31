@@ -54,6 +54,14 @@ export const inventoryApi = baseApi.injectEndpoints({
       }),
       invalidatesTags: ['Stock', 'InventoryReport'],
     }),
+    recordBulkStock: builder.mutation({
+      query: ({ businessId, ...body }) => ({
+        url: `/businesses/${businessId}/stock/bulk`,
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['Stock', 'InventoryReport'],
+    }),
     recordStockAdjustment: builder.mutation({
       query: ({ businessId, ...body }) => ({
         url: `/businesses/${businessId}/stock/adjustments`,
@@ -85,6 +93,8 @@ export const inventoryApi = baseApi.injectEndpoints({
         product_id,
         warehouse_id,
         movement_type,
+        reference_doc_type,
+        search,
         start_date,
         end_date,
         page = 1,
@@ -94,6 +104,8 @@ export const inventoryApi = baseApi.injectEndpoints({
         if (product_id) params.set('product_id', product_id);
         if (warehouse_id) params.set('warehouse_id', warehouse_id);
         if (movement_type) params.set('movement_type', movement_type);
+        if (reference_doc_type) params.set('reference_doc_type', reference_doc_type);
+        if (search) params.set('search', search);
         if (start_date) params.set('start_date', start_date);
         if (end_date) params.set('end_date', end_date);
         return `/businesses/${businessId}/inventory/movements?${params.toString()}`;
@@ -123,6 +135,7 @@ export const {
   useRecordOpeningStockMutation,
   useRecordStockInMutation,
   useRecordStockOutMutation,
+  useRecordBulkStockMutation,
   useRecordStockAdjustmentMutation,
   useGetAdjustmentsQuery,
   useGetLowStockQuery,

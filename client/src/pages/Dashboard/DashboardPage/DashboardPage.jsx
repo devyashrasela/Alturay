@@ -140,6 +140,7 @@ export default function DashboardPage() {
   useEffect(() => {
     if (!monthMenuOpen) return undefined;
     const handleClickOutside = (e) => {
+      if (e.target.closest?.('[data-calendar-portal="true"]')) return;
       if (monthMenuRef.current && !monthMenuRef.current.contains(e.target)) {
         setMonthMenuOpen(false);
         setMenuView('months');

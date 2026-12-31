@@ -1,12 +1,65 @@
+import { useState } from 'react';
 import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import Icon from '../../ui/Icon/Icon';
 import StatusBadge from '../../ui/StatusBadge/StatusBadge';
+import SearchInput from '../../ui/SearchInput/SearchInput';
+import SearchableSelectDropdown from '../../ui/Select/SearchableSelectDropdown/SearchableSelectDropdown';
 import { useGetInvoiceQuery } from '../../../store/api/invoiceApi';
+import {
+  useGetProductStockQuery,
+  useGetWarehouseStockQuery,
+  useGetInventoryValuationQuery,
+  useGetMovementHistoryQuery,
+} from '../../../store/api/inventoryApi';
+import { useGetTransferQuery } from '../../../store/api/transferApi';
 import { formatCurrency } from '../../../utils/formatCurrency';
 import { formatDate } from '../../../utils/formatDate';
 import { effectiveStatus } from '../../../utils/invoiceStatus';
 import './RightDock.css';
+
+const PRODUCT_HISTORY_FILTERS = [
+  { value: 'all', label: 'All activity' },
+  { value: 'invoice', label: 'In Invoice' },
+  { value: 'bill', label: 'In Bill' },
+  { value: 'transfer', label: 'Stock Transfer' },
+  { value: 'stock_in', label: 'Stock In' },
+  { value: 'stock_out', label: 'Stock Out' },
+  { value: 'opening_stock', label: 'Opening Stock' },
+  { value: 'adjustment', label: 'Adjustment' },
+  { value: 'sale_return', label: 'Sale Return' },
+  { value: 'purchase_return', label: 'Purchase Return' },
+];
+
+const MOVEMENT_TYPE_LABELS = {
+  opening_stock: 'Opening Stock',
+  stock_in: 'Stock In',
+  stock_out: 'Stock Out',
+  sale: 'Invoice / Sale',
+  sale_return: 'Sale Return',
+  purchase_return: 'Purchase Return',
+  adjustment: 'Adjustment',
+  transfer_in: 'Transfer In',
+  transfer_out: 'Transfer Out',
+};
+
+function formatProductMovementTitle(m) {
+  if (m.reference_doc) {
+    const docLabel = m.reference_doc.type === 'bill' ? 'Bill' : 'Invoice';
+    const cancelled = m.reference_type === 'invoice_cancel' ? ' (Cancelled)' : '';
+    return `${docLabel} #${m.reference_doc.number}${cancelled}`;
+  }
+  return MOVEMENT_TYPE_LABELS[m.movement_type] || String(m.movement_type).replace(/_/g, ' ');
+}
+
+const TRANSFER_STATUS_LABELS = {
+  draft: 'Draft',
+  in_transit: 'In Transit',
+  partially_received: 'Partially Received',
+  completed: 'Completed',
+  cancelled: 'Cancelled',
+};
 
 /** Lightweight shimmer rows shown while line items are loading */
 function ItemsSkeleton() {
@@ -54,6 +107,90 @@ export default function RightDock({
     { skip: !activeBusinessId || !invoiceId }
   );
 
+  const transferId = type === 'transfer' ? data?.id : null;
+  const { data: transferRes, isFetching: isTransferFetching } = useGetTransferQuery(
+    { businessId: activeBusinessId, transferId },
+    { skip: !open || type !== 'transfer' || !activeBusinessId || !transferId }
+  );
+  const fullTransfer = transferRes?.data?.transfer;
+  const transferMatchesCurrent = Boolean(fullTransfer && fullTransfer.id === transferId);
+  const transferData = transferMatchesCurrent ? fullTransfer : data;
+  const transferHistory = transferMatchesCurrent ? fullTransfer.history || [] : [];
+
+  const warehouseId = type === 'warehouse' ? data?.id : null;
+  const [warehouseSearchState, setWarehouseSearchState] = useState({
+    warehouseId: null,
+    query: '',
+  });
+  const warehouseSearch =
+    warehouseSearchState.warehouseId === warehouseId ? warehouseSearchState.query : '';
+
+  const { data: warehouseStockRes, isFetching: isWarehouseStockFetching } =
+    useGetWarehouseStockQuery(
+      { businessId: activeBusinessId, warehouseId, limit: 200 },
+      { skip: !open || type !== 'warehouse' || !activeBusinessId || !warehouseId }
+    );
+  const warehouseMatchesCurrent = Boolean(
+    warehouseStockRes?.data?.warehouse?.id === warehouseId
+  );
+  const warehouseStockItems = warehouseMatchesCurrent ? warehouseStockRes?.data?.stock || [] : [];
+  const filteredWarehouseStockItems = warehouseSearch.trim()
+    ? warehouseStockItems.filter((row) => {
+        const q = warehouseSearch.trim().toLowerCase();
+        return (
+          (row.product?.name && row.product.name.toLowerCase().includes(q)) ||
+          (row.product?.sku && row.product.sku.toLowerCase().includes(q))
+        );
+      })
+    : warehouseStockItems;
+
+  const productId = type === 'product' ? data?.id : null;
+  const skipProductInventory =
+    !open || type !== 'product' || !activeBusinessId || !productId || !data?.track_inventory;
+
+  const [historyQuery, setHistoryQuery] = useState({ productId: null, page: 1, filter: 'all' });
+  const historyPage = historyQuery.productId === productId ? historyQuery.page : 1;
+  const historyFilter = historyQuery.productId === productId ? historyQuery.filter : 'all';
+
+  const { data: productStockRes, isFetching: isProductStockFetching } = useGetProductStockQuery(
+    { businessId: activeBusinessId, productId },
+    { skip: skipProductInventory }
+  );
+  const { data: valuationRes, isFetching: isValuationFetching } = useGetInventoryValuationQuery(
+    { businessId: activeBusinessId },
+    { skip: skipProductInventory }
+  );
+  const { data: historyRes, isFetching: isHistoryFetching } = useGetMovementHistoryQuery(
+    {
+      businessId: activeBusinessId,
+      product_id: productId,
+      page: historyPage,
+      limit: 5,
+      ...(historyFilter === 'invoice' || historyFilter === 'bill'
+        ? { reference_doc_type: historyFilter }
+        : historyFilter !== 'all'
+          ? { movement_type: historyFilter }
+          : {}),
+    },
+    { skip: skipProductInventory }
+  );
+
+  const productStock = productStockRes?.data;
+  const stockMatchesCurrent = Boolean(productStock && productStock.product?.id === productId);
+  const isInventoryUpdating =
+    isProductStockFetching || isValuationFetching || !stockMatchesCurrent;
+  const isWarehousesUpdating = isProductStockFetching || !stockMatchesCurrent;
+
+  const productWarehouses = stockMatchesCurrent ? productStock?.warehouses || [] : [];
+  const totalQuantity = stockMatchesCurrent ? (productStock?.total_quantity ?? 0) : 0;
+  const valuationItem = valuationRes?.data?.items?.find(
+    (item) => item.product?.id === productId
+  );
+  const totalInvested = valuationItem?.total_value ?? null;
+
+  const movements = historyRes?.data?.movements || [];
+  const historyMeta = historyRes?.meta || { page: historyPage, total: 0, totalPages: 1 };
+
   const fullInvoice = detailData?.data?.invoice;
 
   // Determine whether the fetched detail matches the currently selected row.
@@ -80,6 +217,16 @@ export default function RightDock({
     if (type === 'invoice') return invoiceData?.invoice_number || 'Document details';
     if (type === 'notification') return 'Notification details';
     if (type === 'product') return data?.name || 'Product details';
+    if (type === 'transfer') {
+      const src = transferData?.sourceWarehouse?.code;
+      const dst = transferData?.destinationWarehouse?.code;
+      return src && dst ? `${src} → ${dst}` : 'Transfer details';
+    }
+    if (type === 'warehouse') {
+      return data?.name
+        ? `${data.name}${data.code ? ` (${data.code})` : ''}`
+        : 'Warehouse details';
+    }
     return 'Details';
   };
 
@@ -464,6 +611,383 @@ export default function RightDock({
                   <p>{data.description}</p>
                 </div>
               )}
+
+              <div className="mini">
+                <h4>Inventory</h4>
+                {!data.track_inventory ? (
+                  <p style={{ color: 'var(--text-muted, var(--text-dim))', fontSize: 13 }}>
+                    Inventory tracking is not enabled for this product.
+                  </p>
+                ) : isInventoryUpdating ? (
+                  <div className="dock-product__skeleton" aria-label="Loading inventory">
+                    <div className="dock-product__skeleton-row">
+                      <div className="dock-product__skeleton-bar" style={{ width: '42%' }} />
+                      <div className="dock-product__skeleton-bar" style={{ width: '24%' }} />
+                    </div>
+                    <div className="dock-product__skeleton-row">
+                      <div className="dock-product__skeleton-bar" style={{ width: '54%' }} />
+                      <div className="dock-product__skeleton-bar" style={{ width: '28%' }} />
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    <div className="kv">
+                      <span>Total quantity</span>
+                      <span style={{ fontWeight: 600 }}>
+                        {totalQuantity} {data.unit || 'pcs'}
+                      </span>
+                    </div>
+                    <div className="kv">
+                      <span>Total amount invested</span>
+                      <span style={{ fontWeight: 600 }}>
+                        {totalInvested !== null
+                          ? formatCurrency(totalInvested, data.business?.currency)
+                          : '— (Unvalued)'}
+                      </span>
+                    </div>
+                  </>
+                )}
+              </div>
+
+              {data.track_inventory && (
+                <div className="mini">
+                  <h4>Warehouses</h4>
+                  {isWarehousesUpdating ? (
+                    <div className="dock-product__skeleton" aria-label="Loading warehouses">
+                      <div className="dock-product__skeleton-row">
+                        <div className="dock-product__skeleton-bar" style={{ width: '56%' }} />
+                        <div className="dock-product__skeleton-bar" style={{ width: '22%' }} />
+                      </div>
+                      <div className="dock-product__skeleton-row">
+                        <div className="dock-product__skeleton-bar" style={{ width: '48%' }} />
+                        <div className="dock-product__skeleton-bar" style={{ width: '20%' }} />
+                      </div>
+                    </div>
+                  ) : productWarehouses.length === 0 ? (
+                    <p style={{ color: 'var(--text-muted, var(--text-dim))', fontSize: 13 }}>
+                      No stock recorded in any warehouse.
+                    </p>
+                  ) : (
+                    productWarehouses.map((w) => (
+                      <div className="kv" key={w.warehouse_id}>
+                        <span>
+                          {w.warehouse?.name || 'Warehouse'}
+                          {w.warehouse?.code ? ` (${w.warehouse.code})` : ''}
+                        </span>
+                        <span>
+                          {w.quantity} {data.unit || 'pcs'}
+                        </span>
+                      </div>
+                    ))
+                  )}
+                </div>
+              )}
+
+              {data.track_inventory && (
+                <div className="mini">
+                  <h4>History</h4>
+                  <div className="dock-product__history-filter">
+                    <SearchableSelectDropdown
+                      id="dock-product-history-filter"
+                      value={historyFilter}
+                      onChange={(val) =>
+                        setHistoryQuery({
+                          productId,
+                          page: 1,
+                          filter: val || 'all',
+                        })
+                      }
+                      options={PRODUCT_HISTORY_FILTERS}
+                      placeholder="All activity"
+                      searchPlaceholder="Filter activity..."
+                    />
+                  </div>
+                  {isHistoryFetching || !stockMatchesCurrent ? (
+                    <div className="dock-product__skeleton" aria-label="Loading history">
+                      {[1, 2, 3].map((i) => (
+                        <div key={i} className="dock-product__skeleton-row">
+                          <div className="dock-product__skeleton-bar" style={{ width: '58%' }} />
+                          <div className="dock-product__skeleton-bar" style={{ width: '22%' }} />
+                        </div>
+                      ))}
+                    </div>
+                  ) : movements.length === 0 ? (
+                    <p style={{ color: 'var(--text-muted, var(--text-dim))', fontSize: 13 }}>
+                      No movement history found for this filter.
+                    </p>
+                  ) : (
+                    <>
+                      <div className="dock-product__history-list">
+                        {movements.map((m) => {
+                          const qty = Number(m.quantity);
+                          return (
+                            <div className="dock-product__history-item" key={m.id}>
+                              <div className="dock-product__history-top">
+                                <span className="dock-product__history-title">
+                                  {formatProductMovementTitle(m)}
+                                </span>
+                                <span
+                                  className={`dock-product__history-qty ${
+                                    qty >= 0
+                                      ? 'dock-product__history-qty--pos'
+                                      : 'dock-product__history-qty--neg'
+                                  }`}
+                                >
+                                  {qty >= 0 ? `+${qty}` : qty} {data.unit || 'pcs'}
+                                </span>
+                              </div>
+                              <div className="dock-product__history-meta">
+                                <span>
+                                  {m.warehouse
+                                    ? `${m.warehouse.name} (${m.warehouse.code})`
+                                    : 'Warehouse'}
+                                </span>
+                                <span>{formatDate(m.created_at)}</span>
+                              </div>
+                              {m.notes && !m.reference_doc && (
+                                <div className="dock-product__history-notes">{m.notes}</div>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                      {historyMeta.totalPages > 1 && (
+                        <div className="dock-product__history-pagination">
+                          <button
+                            type="button"
+                            className="dock-product__history-page-btn"
+                            aria-label="Previous history page"
+                            disabled={historyPage <= 1}
+                            onClick={() =>
+                              setHistoryQuery({
+                                productId,
+                                page: Math.max(1, historyPage - 1),
+                                filter: historyFilter,
+                              })
+                            }
+                          >
+                            <ChevronLeft size={14} aria-hidden="true" />
+                          </button>
+                          <span>
+                            {(historyPage - 1) * 5 + 1 === Math.min(historyPage * 5, historyMeta.total)
+                              ? `Showing ${(historyPage - 1) * 5 + 1} of ${historyMeta.total}`
+                              : `Showing ${(historyPage - 1) * 5 + 1}–${Math.min(historyPage * 5, historyMeta.total)} of ${historyMeta.total}`}
+                          </span>
+                          <button
+                            type="button"
+                            className="dock-product__history-page-btn"
+                            aria-label="Next history page"
+                            disabled={historyPage >= historyMeta.totalPages}
+                            onClick={() =>
+                              setHistoryQuery({
+                                productId,
+                                page: Math.min(historyMeta.totalPages, historyPage + 1),
+                                filter: historyFilter,
+                              })
+                            }
+                          >
+                            <ChevronRight size={14} aria-hidden="true" />
+                          </button>
+                        </div>
+                      )}
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {type === 'transfer' && transferData && (
+            <div className="dock-product">
+              <div className="mini">
+                <h4>Transfer Details</h4>
+                <div className="kv">
+                  <span>From warehouse</span>
+                  <span>
+                    {transferData.sourceWarehouse
+                      ? `${transferData.sourceWarehouse.name} (${transferData.sourceWarehouse.code})`
+                      : '—'}
+                  </span>
+                </div>
+                <div className="kv">
+                  <span>To warehouse</span>
+                  <span>
+                    {transferData.destinationWarehouse
+                      ? `${transferData.destinationWarehouse.name} (${transferData.destinationWarehouse.code})`
+                      : '—'}
+                  </span>
+                </div>
+                <div className="kv">
+                  <span>Status</span>
+                  <span>{TRANSFER_STATUS_LABELS[transferData.status] || transferData.status}</span>
+                </div>
+                <div className="kv">
+                  <span>Created date</span>
+                  <span>
+                    {transferData.createdAt || transferData.created_at
+                      ? formatDate(transferData.createdAt || transferData.created_at)
+                      : '—'}
+                  </span>
+                </div>
+                {transferData.dispatched_at && (
+                  <div className="kv">
+                    <span>Dispatched date</span>
+                    <span>{formatDate(transferData.dispatched_at)}</span>
+                  </div>
+                )}
+                {transferData.completed_at && (
+                  <div className="kv">
+                    <span>Completed date</span>
+                    <span>{formatDate(transferData.completed_at)}</span>
+                  </div>
+                )}
+              </div>
+
+              {transferData.notes && (
+                <div className="mini">
+                  <h4>Notes</h4>
+                  <p>{transferData.notes}</p>
+                </div>
+              )}
+
+              <div className="mini">
+                <h4>Items</h4>
+                {!transferData.items || transferData.items.length === 0 ? (
+                  <p style={{ color: 'var(--text-muted, var(--text-dim))', fontSize: 13 }}>
+                    No items in this transfer.
+                  </p>
+                ) : (
+                  transferData.items.map((it) => (
+                    <div className="kv" key={it.id || it.product_id}>
+                      <span>{it.product?.name || 'Item'}</span>
+                      <span>
+                        {Number(it.received_quantity || 0)}/{Number(it.quantity)}{' '}
+                        {it.product?.unit || 'pcs'}
+                      </span>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              <div className="mini">
+                <h4>History</h4>
+                {isTransferFetching || !transferMatchesCurrent ? (
+                  <div className="dock-product__skeleton" aria-label="Loading transfer history">
+                    {[1, 2, 3].map((i) => (
+                      <div key={i} className="dock-product__skeleton-row">
+                        <div className="dock-product__skeleton-bar" style={{ width: '54%' }} />
+                        <div className="dock-product__skeleton-bar" style={{ width: '28%' }} />
+                      </div>
+                    ))}
+                  </div>
+                ) : transferHistory.length === 0 ? (
+                  <p style={{ color: 'var(--text-muted, var(--text-dim))', fontSize: 13 }}>
+                    No history recorded.
+                  </p>
+                ) : (
+                  <div className="dock-product__history-list">
+                    {transferHistory.map((h) => (
+                      <div className="dock-product__history-item" key={h.id}>
+                        <div className="dock-product__history-top">
+                          <span className="dock-product__history-title">{h.action}</span>
+                          <span className="dock-product__history-notes">
+                            {h.timestamp ? formatDate(h.timestamp) : '—'}
+                          </span>
+                        </div>
+                        <div className="dock-product__history-meta">
+                          <span>By {h.user?.name || h.user?.email || 'System'}</span>
+                          <span>
+                            {h.timestamp
+                              ? new Date(h.timestamp).toLocaleTimeString([], {
+                                  hour: '2-digit',
+                                  minute: '2-digit',
+                                })
+                              : ''}
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {type === 'warehouse' && data && (
+            <div className="dock-product">
+              <div className="mini">
+                <h4>Warehouse Details</h4>
+                <div className="kv">
+                  <span>Name</span>
+                  <span>{data.name}</span>
+                </div>
+                <div className="kv">
+                  <span>Code</span>
+                  <span>{data.code}</span>
+                </div>
+                <div className="kv">
+                  <span>Status</span>
+                  <span>{data.is_active ? 'Active' : 'Inactive'}</span>
+                </div>
+                <div className="kv">
+                  <span>Default</span>
+                  <span>{data.is_default ? 'Yes' : 'No'}</span>
+                </div>
+                {data.address && (
+                  <div className="kv">
+                    <span>Address</span>
+                    <span>{data.address}</span>
+                  </div>
+                )}
+              </div>
+
+              <div className="mini">
+                <div className="dock-warehouse__header">
+                  <h4>Products in Warehouse</h4>
+                  <SearchInput
+                    className="dock-warehouse__search"
+                    value={warehouseSearch}
+                    onChange={(q) => setWarehouseSearchState({ warehouseId, query: q })}
+                    placeholder="Search product..."
+                    label="Search products in warehouse"
+                  />
+                </div>
+                {isWarehouseStockFetching || !warehouseMatchesCurrent ? (
+                  <div className="dock-product__skeleton" aria-label="Loading warehouse stock">
+                    {[1, 2, 3].map((i) => (
+                      <div key={i} className="dock-product__skeleton-row">
+                        <div className="dock-product__skeleton-bar" style={{ width: '58%' }} />
+                        <div className="dock-product__skeleton-bar" style={{ width: '22%' }} />
+                      </div>
+                    ))}
+                  </div>
+                ) : filteredWarehouseStockItems.length === 0 ? (
+                  <p style={{ color: 'var(--text-muted, var(--text-dim))', fontSize: 13 }}>
+                    {warehouseSearch.trim()
+                      ? 'No matching products in this warehouse.'
+                      : 'No products recorded in this warehouse.'}
+                  </p>
+                ) : (
+                  <table className="dock-warehouse__table">
+                    <thead>
+                      <tr>
+                        <th>Product</th>
+                        <th>Available</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filteredWarehouseStockItems.map((row) => (
+                        <tr key={row.product?.id || row.id}>
+                          <td>{row.product?.name || 'Product'}</td>
+                          <td>
+                            {row.available_quantity} {row.product?.unit || 'pcs'}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+              </div>
             </div>
           )}
 

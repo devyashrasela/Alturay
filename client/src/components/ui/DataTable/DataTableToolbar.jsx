@@ -1,3 +1,4 @@
+import { useState, useEffect, useRef } from 'react';
 import Icon from '../Icon/Icon';
 
 export function DataTableToolbar({ children, className = '' }) {
@@ -14,7 +15,33 @@ export function DataTableSearch({
   placeholder = 'Search…',
   ariaLabel = 'Search',
   className = '',
+  debounceMs = 300,
 }) {
+  const [internal, setInternal] = useState(value || '');
+  const onChangeRef = useRef(onChange);
+  const isFirstRender = useRef(true);
+
+  useEffect(() => {
+    onChangeRef.current = onChange;
+  }, [onChange]);
+
+  useEffect(() => {
+    setInternal(value || '');
+  }, [value]);
+
+  useEffect(() => {
+    if (isFirstRender.current) {
+      isFirstRender.current = false;
+      return undefined;
+    }
+    const timer = setTimeout(() => {
+      if (internal !== (value || '')) {
+        onChangeRef.current(internal);
+      }
+    }, debounceMs);
+    return () => clearTimeout(timer);
+  }, [internal, value, debounceMs]);
+
   return (
     <div className={`s ${className}`.trim()}>
       <Icon name="search" size={15} />
@@ -22,8 +49,8 @@ export function DataTableSearch({
         type="search"
         placeholder={placeholder}
         aria-label={ariaLabel}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
+        value={internal}
+        onChange={(e) => setInternal(e.target.value)}
       />
     </div>
   );

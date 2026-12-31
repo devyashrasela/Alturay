@@ -67,6 +67,27 @@ exports.stockOut = async (req, res, next) => {
   }
 };
 
+exports.bulkStock = async (req, res, next) => {
+  try {
+    const { warehouse_id, mode, items, notes } = req.body;
+    const results = await stockService.recordBulkStockOperation({
+      businessId: req.businessId,
+      warehouseId: warehouse_id,
+      mode,
+      items,
+      notes,
+      userId: req.user.id,
+    });
+
+    return res.status(201).json({
+      success: true,
+      data: { results, count: results.length },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 exports.adjustStock = async (req, res, next) => {
   try {
     const { warehouse_id, product_id, quantity, reason } = req.body;

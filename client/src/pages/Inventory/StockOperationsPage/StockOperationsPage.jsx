@@ -3,15 +3,14 @@ import { useSelector, useDispatch } from 'react-redux';
 import { useGetWarehousesQuery } from '../../../store/api/warehouseApi';
 import { useGetProductsQuery } from '../../../store/api/productApi';
 import {
-  useGetProductStockQuery,
-  useRecordOpeningStockMutation,
-  useRecordStockInMutation,
-  useRecordStockOutMutation,
+  useGetWarehouseStockQuery,
+  useRecordBulkStockMutation,
 } from '../../../store/api/inventoryApi';
 import { addToast } from '../../../store/slices/uiSlice';
 import FormField from '../../../components/ui/FormField/FormField';
 import InputField from '../../../components/ui/Input/InputField';
 import Button from '../../../components/ui/Button/Button';
+import Icon from '../../../components/ui/Icon/Icon';
 import SearchableSelectDropdown from '../../../components/ui/Select/SearchableSelectDropdown/SearchableSelectDropdown';
 import './StockOperationsPage.css';
 
@@ -21,15 +20,15 @@ const MODES = [
   { id: 'opening', label: 'Opening Stock' },
 ];
 
+const EMPTY_LINE = { product_id: '', quantity: '', unit_cost: '' };
+
 export default function StockOperationsPage() {
   const dispatch = useDispatch();
   const { activeBusinessId } = useSelector((s) => s.business);
 
   const [mode, setMode] = useState('in');
   const [warehouseId, setWarehouseId] = useState('');
-  const [productId, setProductId] = useState('');
-  const [quantity, setQuantity] = useState('');
-  const [unitCost, setUnitCost] = useState('');
+  const [lines, setLines] = useState([{ ...EMPTY_LINE }]);
   const [notes, setNotes] = useState('');
 
   const { data: whData } = useGetWarehousesQuery(
@@ -40,14 +39,6 @@ export default function StockOperationsPage() {
     { businessId: activeBusinessId, limit: 200 },
     { skip: !activeBusinessId }
   );
-  const { data: prodStockData } = useGetProductStockQuery(
-    { businessId: activeBusinessId, productId },
-    { skip: !activeBusinessId || !productId }
-  );
-
-  const [recordOpeningStock, { isLoading: openingLoading }] = useRecordOpeningStockMutation();
-  const [recordStockIn, { isLoading: inLoading }] = useRecordStockInMutation();
-  const [recordStockOut, { isLoading: outLoading }] = useRecordStockOutMutation();
 
   const warehouses = useMemo(() => whData?.data?.warehouses || [], [whData]);
   const trackedProducts = useMemo(
@@ -55,66 +46,111 @@ export default function StockOperationsPage() {
     [prodData]
   );
 
-  const selectedWhId = warehouseId || warehouses.find((w) => w.is_default)?.id || warehouses[0]?.id || '';
-  const selectedProduct = trackedProducts.find((p) => p.id === productId);
-  const whBalance = useMemo(() => {
-    const list = prodStockData?.data?.warehouses || [];
-    return list.find((w) => w.warehouse_id === selectedWhId) || null;
-  }, [prodStockData, selectedWhId]);
+  const selectedWhId =
+    warehouseId || warehouses.find((w) => w.is_default)?.id || warehouses[0]?.id || '';
 
-  const submitting = openingLoading || inLoading || outLoading;
+  const { data: whStockData } = useGetWarehouseStockQuery(
+    { businessId: activeBusinessId, warehouseId: selectedWhId, limit: 200 },
+    { skip: !activeBusinessId || !selectedWhId }
+  );
+
+  const availByProductId = useMemo(() => {
+    const map = new Map();
+    const list = whStockData?.data?.stock || [];
+    for (const row of list) {
+      if (row?.product?.id) map.set(row.product.id, row.available_quantity);
+    }
+    return map;
+  }, [whStockData]);
+
+  const productById = useMemo(
+    () => new Map(trackedProducts.map((p) => [p.id, p])),
+    [trackedProducts]
+  );
+
+  const selectedProductIds = useMemo(
+    () => new Set(lines.map((l) => l.product_id).filter(Boolean)),
+    [lines]
+  );
+
+  const [recordBulkStock, { isLoading: submitting }] = useRecordBulkStockMutation();
+
+  const updateLine = (idx, field, val) => {
+    setLines((prev) => prev.map((l, i) => (i === idx ? { ...l, [field]: val } : l)));
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    const qty = parseFloat(quantity);
-    if (!selectedWhId || !productId || !(qty > 0)) {
-      dispatch(addToast({ type: 'error', message: 'Select a warehouse, product, and valid quantity.' }));
+    if (!selectedWhId) {
+      dispatch(addToast({ type: 'error', message: 'Select an active warehouse.' }));
       return;
     }
 
-    if (mode === 'out' && whBalance && qty > whBalance.available_quantity) {
-      dispatch(
-        addToast({
-          type: 'error',
-          message: `Cannot issue ${qty}; only ${whBalance.available_quantity} available in this warehouse.`,
-        })
-      );
+    const validLines = lines.filter((l) => l.product_id || l.quantity);
+    if (validLines.length === 0) {
+      dispatch(addToast({ type: 'error', message: 'Add at least one product line.' }));
       return;
+    }
+
+    const seen = new Set();
+    const payloadItems = [];
+    for (const l of validLines) {
+      const qty = parseFloat(l.quantity);
+      if (!l.product_id || !(qty > 0)) {
+        dispatch(
+          addToast({ type: 'error', message: 'Each line must have a product and quantity > 0.' })
+        );
+        return;
+      }
+      if (seen.has(l.product_id)) {
+        dispatch(
+          addToast({ type: 'error', message: 'Each product can only appear once per batch.' })
+        );
+        return;
+      }
+      seen.add(l.product_id);
+
+      if (mode === 'out') {
+        const avail = availByProductId.get(l.product_id) ?? 0;
+        if (qty > avail) {
+          const prodName = productById.get(l.product_id)?.name || 'Selected product';
+          dispatch(
+            addToast({
+              type: 'error',
+              message: `Cannot issue ${qty} of "${prodName}"; only ${avail} available in this warehouse.`,
+            })
+          );
+          return;
+        }
+      }
+
+      payloadItems.push({
+        product_id: l.product_id,
+        quantity: qty,
+        unit_cost:
+          mode !== 'out' && l.unit_cost !== '' && l.unit_cost !== null
+            ? parseFloat(l.unit_cost)
+            : null,
+      });
     }
 
     try {
-      if (mode === 'opening') {
-        await recordOpeningStock({
-          businessId: activeBusinessId,
-          warehouse_id: selectedWhId,
-          product_id: productId,
-          quantity: qty,
-          unit_cost: unitCost !== '' ? parseFloat(unitCost) : null,
-          notes: notes.trim() || null,
-        }).unwrap();
-        dispatch(addToast({ type: 'success', message: 'Opening stock recorded.' }));
-      } else if (mode === 'in') {
-        await recordStockIn({
-          businessId: activeBusinessId,
-          warehouse_id: selectedWhId,
-          product_id: productId,
-          quantity: qty,
-          unit_cost: unitCost !== '' ? parseFloat(unitCost) : null,
-          notes: notes.trim() || null,
-        }).unwrap();
-        dispatch(addToast({ type: 'success', message: 'Stock received.' }));
-      } else {
-        await recordStockOut({
-          businessId: activeBusinessId,
-          warehouse_id: selectedWhId,
-          product_id: productId,
-          quantity: qty,
-          notes: notes.trim() || null,
-        }).unwrap();
-        dispatch(addToast({ type: 'success', message: 'Stock issued.' }));
-      }
-      setQuantity('');
-      setUnitCost('');
+      await recordBulkStock({
+        businessId: activeBusinessId,
+        warehouse_id: selectedWhId,
+        mode,
+        items: payloadItems,
+        notes: notes.trim() || null,
+      }).unwrap();
+
+      const label =
+        mode === 'opening'
+          ? `Opening stock saved for ${payloadItems.length} product(s).`
+          : mode === 'in'
+            ? `Received stock for ${payloadItems.length} product(s).`
+            : `Issued stock for ${payloadItems.length} product(s).`;
+      dispatch(addToast({ type: 'success', message: label }));
+      setLines([{ ...EMPTY_LINE }]);
       setNotes('');
     } catch (err) {
       dispatch(
@@ -130,7 +166,10 @@ export default function StockOperationsPage() {
     <div className="stock-ops-page">
       <div className="ph">
         <h1>Stock In / Out</h1>
-        <p>Record opening balances, incoming stock receipts, and outgoing stock issues.</p>
+        <p>
+          Record opening balances, incoming receipts, or outgoing issues for one or multiple
+          products at once.
+        </p>
       </div>
 
       <div className="stock-ops-tabs" role="tablist">
@@ -149,71 +188,105 @@ export default function StockOperationsPage() {
       </div>
 
       <form className="stock-ops-card" onSubmit={handleSubmit}>
-        <div className="stock-ops-grid">
-          <FormField label="Warehouse" required>
-            <SearchableSelectDropdown
-              id="ops-warehouse"
-              value={selectedWhId}
-              onChange={setWarehouseId}
-              options={warehouses.map((w) => ({
-                value: w.id,
-                label: `${w.name} (${w.code})${w.is_default ? ' — Default' : ''}`,
-              }))}
-              placeholder="Select warehouse..."
-              searchPlaceholder="Search warehouses..."
-            />
-          </FormField>
+        <FormField label="Warehouse" required>
+          <SearchableSelectDropdown
+            id="ops-warehouse"
+            value={selectedWhId}
+            onChange={setWarehouseId}
+            options={warehouses.map((w) => ({
+              value: w.id,
+              label: `${w.name} (${w.code})${w.is_default ? ' — Default' : ''}`,
+            }))}
+            placeholder="Select warehouse..."
+            searchPlaceholder="Search warehouses..."
+          />
+        </FormField>
 
-          <FormField label="Tracked Product" required>
-            <SearchableSelectDropdown
-              id="ops-product"
-              value={productId}
-              onChange={setProductId}
-              options={trackedProducts.map((p) => ({
-                value: p.id,
-                label: `${p.name}${p.sku ? ` (${p.sku})` : ''}`,
-              }))}
-              placeholder="Select a tracked product..."
-              searchPlaceholder="Search products..."
-              clearable
-            />
-          </FormField>
+        <div className="stock-ops-lines-header">
+          <span className="stock-ops-lines-title">Products</span>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            disabled={trackedProducts.length > 0 && lines.length >= trackedProducts.length}
+            onClick={() => setLines((prev) => [...prev, { ...EMPTY_LINE }])}
+          >
+            <Icon name="plus" size={14} />
+            Add product
+          </Button>
         </div>
 
-        {selectedProduct && selectedWhId && (
-          <div className="stock-ops-balance">
-            <span>Current warehouse balance</span>
-            <span>
-              On hand: <strong>{whBalance?.quantity ?? 0} {selectedProduct.unit || 'pcs'}</strong> · Available:{' '}
-              <strong>{whBalance?.available_quantity ?? 0} {selectedProduct.unit || 'pcs'}</strong>
-            </span>
-          </div>
-        )}
+        <div className="stock-ops-lines">
+          {lines.map((line, idx) => {
+            const prod = line.product_id ? productById.get(line.product_id) : null;
+            const avail = prod ? availByProductId.get(prod.id) ?? 0 : 0;
+            const qtyNum = parseFloat(line.quantity) || 0;
+            const over = mode === 'out' && prod && qtyNum > avail;
 
-        <div className="stock-ops-grid">
-          <FormField label="Quantity" required>
-            <InputField
-              type="number"
-              min="0.0001"
-              step="any"
-              placeholder="e.g. 10 or 2.5"
-              value={quantity}
-              onChange={(e) => setQuantity(e.target.value)}
-            />
-          </FormField>
+            return (
+              <div
+                key={idx}
+                className={`stock-ops-line-row ${mode === 'out' ? 'stock-ops-line-row--out' : ''}`}
+              >
+                <div>
+                  <SearchableSelectDropdown
+                    id={`ops-product-${idx}`}
+                    value={line.product_id}
+                    onChange={(val) => updateLine(idx, 'product_id', val)}
+                    options={trackedProducts
+                      .filter((p) => p.id === line.product_id || !selectedProductIds.has(p.id))
+                      .map((p) => ({
+                        value: p.id,
+                        label: `${p.name}${p.sku ? ` (${p.sku})` : ''}`,
+                      }))}
+                    placeholder="Select tracked product..."
+                    searchPlaceholder="Search products..."
+                    clearable
+                  />
+                  {prod && (
+                    <span className={`stock-ops-avail ${over ? 'stock-ops-avail--over' : ''}`}>
+                      Available in warehouse: {avail} {prod.unit || 'pcs'}
+                    </span>
+                  )}
+                </div>
 
-          {mode !== 'out' && (
-            <FormField label="Unit Cost (optional)" helper="Used for weighted-average inventory valuation">
-              <InputField
-                type="number"
-                min="0"
-                step="any"
-                placeholder="0.00"
-                value={unitCost}
-                onChange={(e) => setUnitCost(e.target.value)}
-              />
-            </FormField>
-          )}
+                <InputField
+                  type="number"
+                  min="0.0001"
+                  step="any"
+                  aria-label="Quantity"
+                  placeholder="Qty"
+                  value={line.quantity}
+                  onChange={(e) => updateLine(idx, 'quantity', e.target.value)}
+                />
+
+                {mode !== 'out' && (
+                  <InputField
+                    type="number"
+                    min="0"
+                    step="any"
+                    aria-label="Unit cost"
+                    placeholder="Unit cost"
+                    value={line.unit_cost}
+                    onChange={(e) => updateLine(idx, 'unit_cost', e.target.value)}
+                  />
+                )}
+
+                {lines.length > 1 ? (
+                  <button
+                    type="button"
+                    className="stock-ops-remove-btn"
+                    aria-label="Remove product line"
+                    onClick={() => setLines((prev) => prev.filter((_, i) => i !== idx))}
+                  >
+                    ×
+                  </button>
+                ) : (
+                  <span />
+                )}
+              </div>
+            );
+          })}
         </div>
 
         <FormField label="Notes (optional)">
@@ -225,8 +298,12 @@ export default function StockOperationsPage() {
         </FormField>
 
         <div className="stock-ops-actions">
-          <Button type="submit" loading={submitting} disabled={!selectedWhId || !productId}>
-            {mode === 'opening' ? 'Save Opening Stock' : mode === 'in' ? 'Receive Stock' : 'Issue Stock'}
+          <Button type="submit" size="sm" loading={submitting} disabled={!selectedWhId}>
+            {mode === 'opening'
+              ? 'Save Opening Stock'
+              : mode === 'in'
+                ? 'Receive Stock'
+                : 'Issue Stock'}
           </Button>
         </div>
       </form>

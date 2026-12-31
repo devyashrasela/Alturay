@@ -6,6 +6,7 @@ import {
   Check,
 } from 'lucide-react';
 import Icon from '../../../components/ui/Icon/Icon';
+import CalendarDatePicker from '../../../components/ui/CalendarDatePicker/CalendarDatePicker';
 import { formatCurrency } from '../../../utils/formatCurrency';
 import './DashboardHeader.css';
 
@@ -190,12 +191,11 @@ export default function DashboardHeader({
                           >
                             From Date
                           </label>
-                          <input
-                            type="date"
-                            className="dash-custom-date"
+                          <CalendarDatePicker
+                            compact
                             value={customStart}
                             max={customEnd || todayISOStr}
-                            onChange={(e) => setCustomStart(e.target.value)}
+                            onChange={setCustomStart}
                           />
                         </div>
 
@@ -213,13 +213,12 @@ export default function DashboardHeader({
                           >
                             To Date
                           </label>
-                          <input
-                            type="date"
-                            className="dash-custom-date"
+                          <CalendarDatePicker
+                            compact
                             value={customEnd}
                             min={customStart}
                             max={todayISOStr}
-                            onChange={(e) => setCustomEnd(e.target.value)}
+                            onChange={setCustomEnd}
                           />
                         </div>
                       </div>

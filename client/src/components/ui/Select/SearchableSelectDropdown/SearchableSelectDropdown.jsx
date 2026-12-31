@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import { Search, ChevronDown, Check, X } from 'lucide-react';
 import '../SearchableStateDropdown/SearchableStateDropdown.css';
 
@@ -17,8 +18,10 @@ export default function SearchableSelectDropdown({
   const [isOpen, setIsOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [highlightedIndex, setHighlightedIndex] = useState(-1);
+  const [menuStyle, setMenuStyle] = useState(null);
 
   const containerRef = useRef(null);
+  const menuRef = useRef(null);
   const searchInputRef = useRef(null);
   const listRef = useRef(null);
 
@@ -49,13 +52,45 @@ export default function SearchableSelectDropdown({
   // Click outside listener
   useEffect(() => {
     const handleClickOutside = (e) => {
-      if (containerRef.current && !containerRef.current.contains(e.target)) {
+      const inTrigger = containerRef.current && containerRef.current.contains(e.target);
+      const inMenu = menuRef.current && menuRef.current.contains(e.target);
+      if (!inTrigger && !inMenu) {
         setIsOpen(false);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
+
+  // Position portaled menu relative to trigger
+  useEffect(() => {
+    if (!isOpen) return undefined;
+
+    const updatePosition = () => {
+      if (!containerRef.current) return;
+      const rect = containerRef.current.getBoundingClientRect();
+      const spaceBelow = window.innerHeight - rect.bottom;
+      const openUpward = spaceBelow < 240 && rect.top > spaceBelow;
+
+      setMenuStyle({
+        position: 'fixed',
+        left: rect.left,
+        width: rect.width,
+        zIndex: 1100,
+        ...(openUpward
+          ? { bottom: window.innerHeight - rect.top + 4, top: 'auto' }
+          : { top: rect.bottom + 4, bottom: 'auto' }),
+      });
+    };
+
+    updatePosition();
+    window.addEventListener('resize', updatePosition);
+    window.addEventListener('scroll', updatePosition, true);
+    return () => {
+      window.removeEventListener('resize', updatePosition);
+      window.removeEventListener('scroll', updatePosition, true);
+    };
+  }, [isOpen]);
 
   // Auto-focus search input when opening
   useEffect(() => {
@@ -165,56 +200,64 @@ export default function SearchableSelectDropdown({
         </div>
       </button>
 
-      {/* Popover Menu with optional Search Input */}
-      {isOpen ? (
-        <div className="searchable-select__menu" role="listbox">
-          {searchable && (
-            <div className="searchable-select__search-box">
-              <Search size={15} className="searchable-select__search-icon" />
-              <input
-                ref={searchInputRef}
-                type="text"
-                className="searchable-select__search-input"
-                placeholder={searchPlaceholder}
-                value={search}
-                onChange={(e) => {
-                  setSearch(e.target.value);
-                  setHighlightedIndex(0);
-                }}
-                onClick={(e) => e.stopPropagation()}
-              />
-            </div>
-          )}
+      {/* Popover Menu with optional Search Input (portaled to avoid modal/container clipping) */}
+      {isOpen && menuStyle
+        ? createPortal(
+            <div
+              ref={menuRef}
+              className="searchable-select__menu"
+              role="listbox"
+              style={menuStyle}
+            >
+              {searchable && (
+                <div className="searchable-select__search-box">
+                  <Search size={15} className="searchable-select__search-icon" />
+                  <input
+                    ref={searchInputRef}
+                    type="text"
+                    className="searchable-select__search-input"
+                    placeholder={searchPlaceholder}
+                    value={search}
+                    onChange={(e) => {
+                      setSearch(e.target.value);
+                      setHighlightedIndex(0);
+                    }}
+                    onClick={(e) => e.stopPropagation()}
+                  />
+                </div>
+              )}
 
-          <ul className="searchable-select__list" ref={listRef}>
-            {filteredOptions.length > 0 ? (
-              filteredOptions.map((opt, idx) => {
-                const isSelected = String(value) === String(opt.value);
-                const isFocused = highlightedIndex === idx;
-                return (
-                  <li
-                    key={String(opt.value)}
-                    role="option"
-                    aria-selected={isSelected}
-                    className={`searchable-select__option ${
-                      isSelected ? 'searchable-select__option--selected' : ''
-                    } ${isFocused ? 'searchable-select__option--focused' : ''}`}
-                    onClick={() => handleSelect(opt.value)}
-                    onMouseEnter={() => setHighlightedIndex(idx)}
-                  >
-                    <span>{opt.label}</span>
-                    {isSelected ? <Check size={14} /> : null}
+              <ul className="searchable-select__list" ref={listRef}>
+                {filteredOptions.length > 0 ? (
+                  filteredOptions.map((opt, idx) => {
+                    const isSelected = String(value) === String(opt.value);
+                    const isFocused = highlightedIndex === idx;
+                    return (
+                      <li
+                        key={String(opt.value)}
+                        role="option"
+                        aria-selected={isSelected}
+                        className={`searchable-select__option ${
+                          isSelected ? 'searchable-select__option--selected' : ''
+                        } ${isFocused ? 'searchable-select__option--focused' : ''}`}
+                        onClick={() => handleSelect(opt.value)}
+                        onMouseEnter={() => setHighlightedIndex(idx)}
+                      >
+                        <span>{opt.label}</span>
+                        {isSelected ? <Check size={14} /> : null}
+                      </li>
+                    );
+                  })
+                ) : (
+                  <li className="searchable-select__empty">
+                    No options matching &quot;{search}&quot;
                   </li>
-                );
-              })
-            ) : (
-              <li className="searchable-select__empty">
-                No options matching &quot;{search}&quot;
-              </li>
-            )}
-          </ul>
-        </div>
-      ) : null}
+                )}
+              </ul>
+            </div>,
+            document.body
+          )
+        : null}
     </div>
   );
 }

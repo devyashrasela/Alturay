@@ -24,14 +24,40 @@
 .tr-items-box {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
+}
+
+.tr-item-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tr-item-avail {
+  font-size: 11.5px;
+  color: var(--text-dim);
+  text-align: right;
+  padding-right: 44px;
+  line-height: 1.3;
+}
+
+.tr-item-avail--over {
+  color: var(--danger, #dc2626);
 }
 
 .tr-item-row {
   display: grid;
-  grid-template-columns: 1fr 120px auto;
+  grid-template-columns: minmax(0, 1fr) 110px 36px;
   gap: 8px;
   align-items: center;
+}
+
+.tr-item-row > * {
+  min-width: 0;
+}
+
+.tr-item-row .form-field__input {
+  height: 40px;
 }
 
 .tr-remove-btn {
@@ -39,8 +65,12 @@
   background: transparent;
   color: var(--muted);
   border-radius: 8px;
-  height: 36px;
-  padding: 0 10px;
+  width: 36px;
+  height: 40px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   cursor: pointer;
 }
 

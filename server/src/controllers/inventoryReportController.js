@@ -1,5 +1,5 @@
 const { Op } = require('sequelize');
-const { Product, Warehouse, StockLevel, StockMovement, StockTransfer, User } = require('../models');
+const { Product, Warehouse, StockLevel, StockMovement, StockTransfer, User, Invoice } = require('../models');
 const { toScaled, fromScaled } = require('../services/stockService');
 const { calculateWeightedAverageValuation } = require('../services/inventoryValuationService');
 
@@ -105,6 +105,8 @@ exports.getMovementHistory = async (req, res, next) => {
       product_id,
       warehouse_id,
       movement_type,
+      reference_doc_type,
+      search,
       start_date,
       end_date,
       page = 1,
@@ -120,7 +122,28 @@ exports.getMovementHistory = async (req, res, next) => {
     const where = { business_id: req.businessId };
     if (product_id) where.product_id = product_id;
     if (warehouse_id) where.warehouse_id = warehouse_id;
-    if (movement_type) where.movement_type = movement_type;
+    if (movement_type === 'transfer') {
+      where.movement_type = { [Op.in]: ['transfer_in', 'transfer_out'] };
+    } else if (movement_type) {
+      where.movement_type = movement_type;
+    }
+
+    if (reference_doc_type === 'invoice' || reference_doc_type === 'bill') {
+      const matchingDocs = await Invoice.findAll({
+        where: { business_id: req.businessId, type: reference_doc_type },
+        attributes: ['id'],
+      });
+      const matchingIds = matchingDocs.map((d) => d.id);
+      if (matchingIds.length === 0) {
+        return res.json({
+          success: true,
+          data: { movements: [] },
+          meta: { page: parsedPage, limit: parsedLimit, total: 0, totalPages: 1 },
+        });
+      }
+      where.reference_type = { [Op.in]: ['invoice', 'invoice_cancel'] };
+      where.reference_id = { [Op.in]: matchingIds };
+    }
 
     if (start_date || end_date) {
       where.created_at = {};
@@ -144,6 +167,20 @@ exports.getMovementHistory = async (req, res, next) => {
       }
     }
 
+    const trimmedSearch = String(search || '').trim();
+    if (trimmedSearch) {
+      const pattern = `%${trimmedSearch}%`;
+      where[Op.or] = [
+        { notes: { [Op.like]: pattern } },
+        { movement_type: { [Op.like]: pattern } },
+        { '$product.name$': { [Op.like]: pattern } },
+        { '$product.sku$': { [Op.like]: pattern } },
+        { '$warehouse.name$': { [Op.like]: pattern } },
+        { '$warehouse.code$': { [Op.like]: pattern } },
+        { '$creator.name$': { [Op.like]: pattern } },
+      ];
+    }
+
     const { count, rows } = await StockMovement.findAndCountAll({
       where,
       include: [
@@ -151,14 +188,51 @@ exports.getMovementHistory = async (req, res, next) => {
         { model: Product, as: 'product', attributes: ['id', 'name', 'sku', 'unit'] },
         { model: User, as: 'creator', attributes: ['id', 'name', 'email'] },
       ],
+      subQuery: false,
+      distinct: true,
       limit: parsedLimit,
       offset,
       order: [['created_at', direction]],
     });
 
+    const invoiceIds = [
+      ...new Set(
+        rows
+          .filter(
+            (r) =>
+              (r.reference_type === 'invoice' || r.reference_type === 'invoice_cancel') &&
+              r.reference_id
+          )
+          .map((r) => r.reference_id)
+      ),
+    ];
+
+    let invoiceMap = new Map();
+    if (invoiceIds.length > 0) {
+      const docs = await Invoice.findAll({
+        where: { id: invoiceIds, business_id: req.businessId },
+        attributes: ['id', 'invoice_number', 'type'],
+      });
+      invoiceMap = new Map(
+        docs.map((d) => [d.id, { id: d.id, number: d.invoice_number, type: d.type }])
+      );
+    }
+
+    const movements = rows.map((r) => {
+      const plain = r.toJSON();
+      if (
+        (plain.reference_type === 'invoice' || plain.reference_type === 'invoice_cancel') &&
+        plain.reference_id &&
+        invoiceMap.has(plain.reference_id)
+      ) {
+        plain.reference_doc = invoiceMap.get(plain.reference_id);
+      }
+      return plain;
+    });
+
     return res.json({
       success: true,
-      data: { movements: rows },
+      data: { movements },
       meta: {
         page: parsedPage,
         limit: parsedLimit,

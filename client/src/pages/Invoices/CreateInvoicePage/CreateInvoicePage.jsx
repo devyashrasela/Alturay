@@ -19,6 +19,7 @@ import InputField from '../../../components/ui/Input/InputField';
 import SelectDropdown from '../../../components/ui/Select/SelectDropdown/SelectDropdown';
 import SearchableSelectDropdown from '../../../components/ui/Select/SearchableSelectDropdown/SearchableSelectDropdown';
 import SearchableProductDropdown from '../../../components/ui/Select/SearchableProductDropdown/SearchableProductDropdown';
+import CalendarDatePicker from '../../../components/ui/CalendarDatePicker/CalendarDatePicker';
 import SearchableStateDropdown from '../../../components/ui/Select/SearchableStateDropdown/SearchableStateDropdown';
 import CustomerSelectDropdown from '../../../components/customer/CustomerSelectDropdown/CustomerSelectDropdown';
 import { PAYMENT_METHODS } from '../../../constants/paymentMethods';
@@ -565,11 +566,10 @@ export default function CreateInvoicePage() {
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
                 <FormField label="Issue date" htmlFor="inv-issue" required>
-                  <InputField
+                  <CalendarDatePicker
                     id="inv-issue"
-                    type="date"
                     value={form.issue_date}
-                    onChange={handleIssueDateChange}
+                    onChange={(val) => handleIssueDateChange({ target: { value: val } })}
                   />
                 </FormField>
                 <FormField
@@ -577,11 +577,11 @@ export default function CreateInvoicePage() {
                   htmlFor="inv-due"
                   helper={isBill ? 'Default: Immediate' : `Default: Net ${getDueDaysForType('invoice', activeBusiness)}d`}
                 >
-                  <InputField
+                  <CalendarDatePicker
                     id="inv-due"
-                    type="date"
                     value={form.due_date}
-                    onChange={setField('due_date')}
+                    min={form.issue_date || undefined}
+                    onChange={(val) => setForm((f) => ({ ...f, due_date: val }))}
                   />
                 </FormField>
               </div>

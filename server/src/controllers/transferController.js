@@ -1,5 +1,5 @@
 const { Op } = require('sequelize');
-const { StockTransfer, StockTransferItem, Warehouse, Product, User } = require('../models');
+const { StockTransfer, StockTransferItem, Warehouse, Product, User, StockMovement } = require('../models');
 const transferService = require('../services/transferService');
 
 const TRANSFER_INCLUDES = [
@@ -67,7 +67,74 @@ exports.getById = async (req, res, next) => {
       });
     }
 
-    return res.json({ success: true, data: { transfer } });
+    const movements = await StockMovement.findAll({
+      where: {
+        business_id: req.businessId,
+        reference_type: 'stock_transfer',
+        reference_id: transfer.id,
+      },
+      include: [{ model: User, as: 'creator', attributes: ['id', 'name', 'email'] }],
+      order: [['created_at', 'DESC']],
+    });
+
+    const historyEvents = [];
+    const seenEventKeys = new Set();
+
+    for (const mv of movements) {
+      const m = mv.toJSON();
+      let action = null;
+      if (m.movement_type === 'transfer_out') {
+        action = 'Dispatched';
+      } else if (m.movement_type === 'transfer_in') {
+        action = m.notes && m.notes.toLowerCase().includes('reversal') ? 'Cancelled' : 'Received';
+      } else if (m.movement_type === 'adjustment') {
+        action = 'Cancelled';
+      }
+      if (!action) continue;
+
+      const ts = new Date(m.created_at || m.createdAt).getTime();
+      const userId = m.creator?.id || m.created_by || 'unknown';
+      const bucket = `${action}:${userId}:${Math.floor(ts / 5000)}`;
+      if (seenEventKeys.has(bucket)) continue;
+      seenEventKeys.add(bucket);
+
+      historyEvents.push({
+        id: m.id,
+        action,
+        user: m.creator || null,
+        timestamp: m.created_at || m.createdAt,
+      });
+    }
+
+    const plainTransfer = transfer.toJSON();
+
+    if (plainTransfer.status === 'cancelled' && !historyEvents.some((e) => e.action === 'Cancelled')) {
+      historyEvents.push({
+        id: `cancelled-${plainTransfer.id}`,
+        action: 'Cancelled',
+        user: null,
+        timestamp: plainTransfer.completed_at || plainTransfer.updatedAt || plainTransfer.createdAt,
+      });
+    }
+
+    historyEvents.push({
+      id: `created-${plainTransfer.id}`,
+      action: 'Created',
+      user: plainTransfer.creator || null,
+      timestamp: plainTransfer.createdAt || plainTransfer.created_at,
+    });
+
+    historyEvents.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+
+    return res.json({
+      success: true,
+      data: {
+        transfer: {
+          ...plainTransfer,
+          history: historyEvents,
+        },
+      },
+    });
   } catch (error) {
     next(error);
   }

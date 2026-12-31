@@ -22,7 +22,6 @@ import './ProductsPage.css';
 
 const EMPTY_FORM = {
   name: '',
-  sku: '',
   description: '',
   unit_price: '',
   tax_rate: '0',
@@ -96,7 +95,6 @@ export default function ProductsPage() {
     setEditProduct(p);
     setForm({
       name: p.name,
-      sku: p.sku || '',
       description: p.description || '',
       unit_price: p.unit_price,
       tax_rate: p.tax_rate,
@@ -181,6 +179,8 @@ export default function ProductsPage() {
     }
   };
 
+  const showActions = !dock?.open && (canUpdate || canDelete);
+
   const columns = [
     {
       key: 'name',
@@ -227,7 +227,7 @@ export default function ProductsPage() {
     {
       key: 'stock',
       header: 'Stock',
-      width: canUpdate || canDelete ? '14%' : '26%',
+      width: showActions ? '14%' : '26%',
       render: (p) => {
         if (!p.track_inventory) {
           return <span className="products-stock-muted">Untracked</span>;
@@ -242,7 +242,7 @@ export default function ProductsPage() {
         );
       },
     },
-    ...(canUpdate || canDelete
+    ...(showActions
       ? [
           {
             key: 'actions',
@@ -373,26 +373,15 @@ export default function ProductsPage() {
               onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
             />
           </FormField>
-          <div className="form-grid-2">
-            <FormField label="SKU (optional)">
-              <InputField
-                id="p-sku"
-                name="sku"
-                placeholder="e.g. SVC-001"
-                value={form.sku}
-                onChange={(e) => setForm((f) => ({ ...f, sku: e.target.value }))}
-              />
-            </FormField>
-            <FormField label="Unit">
-              <InputField
-                id="p-unit"
-                name="unit"
-                placeholder="pcs"
-                value={form.unit}
-                onChange={(e) => setForm((f) => ({ ...f, unit: e.target.value }))}
-              />
-            </FormField>
-          </div>
+          <FormField label="Unit">
+            <InputField
+              id="p-unit"
+              name="unit"
+              placeholder="pcs"
+              value={form.unit}
+              onChange={(e) => setForm((f) => ({ ...f, unit: e.target.value }))}
+            />
+          </FormField>
           <div className="form-grid-2">
             <FormField label="Unit price" required>
               <InputField
