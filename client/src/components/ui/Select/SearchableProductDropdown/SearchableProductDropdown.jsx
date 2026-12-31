@@ -199,7 +199,7 @@ export default function SearchableProductDropdown({
                     </div>
                     <div className="product-select__option-side">
                       <span className="product-select__option-price">
-                        {formatCurrency(p.unit_price, currency)}
+                        {formatCurrency(p.selling_price, currency)}
                         {p.unit ? ` / ${p.unit}` : ''}
                       </span>
                       {isSelected && <Check size={14} style={{ color: 'var(--accent)' }} />}

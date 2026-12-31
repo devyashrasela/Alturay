@@ -586,9 +586,25 @@ export default function RightDock({
               <div className="mini">
                 <h4>{data.name}</h4>
                 <div className="kv">
-                  <span>Unit price</span>
+                  <span>Selling price</span>
                   <span style={{ fontWeight: 600, fontSize: 15 }}>
-                    {formatCurrency(data.unit_price, data.business?.currency)}
+                    {formatCurrency(data.selling_price, data.business?.currency)}
+                  </span>
+                </div>
+                <div className="kv">
+                  <span>Cost price</span>
+                  <span>
+                    {data.cost_price != null
+                      ? formatCurrency(data.cost_price, data.business?.currency)
+                      : '—'}
+                  </span>
+                </div>
+                <div className="kv">
+                  <span>MRP</span>
+                  <span>
+                    {data.mrp != null
+                      ? formatCurrency(data.mrp, data.business?.currency)
+                      : '—'}
                   </span>
                 </div>
                 <div className="kv">

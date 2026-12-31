@@ -6,9 +6,9 @@ const { toScaled, fromScaled } = require('./stockService');
  * Computes inventory valuation using Weighted Average Cost (WAC) from
  * inbound movements (`opening_stock`, `stock_in`) that carry an explicit `unit_cost`.
  *
- * Inventory cost is kept strictly separate from `products.unit_price` (selling price).
- * When no reliable `unit_cost` history exists for a product, cost/value are returned as `null`
- * rather than invented.
+ * Inventory cost is kept strictly separate from `products.selling_price`.
+ * When no `unit_cost` history exists on inbound movements, falls back to `products.cost_price`
+ * if configured; otherwise returns `null` rather than inventing a cost.
  */
 async function calculateWeightedAverageValuation({ businessId, warehouseId = null }) {
   const levelWhere = { business_id: businessId };
@@ -17,7 +17,7 @@ async function calculateWeightedAverageValuation({ businessId, warehouseId = nul
   const [products, levels, costedMovements] = await Promise.all([
     Product.findAll({
       where: { business_id: businessId, track_inventory: true },
-      attributes: ['id', 'name', 'sku', 'unit', 'is_active'],
+      attributes: ['id', 'name', 'sku', 'unit', 'cost_price', 'is_active'],
       order: [['name', 'ASC']],
     }),
     StockLevel.findAll({
@@ -70,11 +70,15 @@ async function calculateWeightedAverageValuation({ businessId, warehouseId = nul
 
     const currentQty = fromScaled(qtyScaled);
     const agg = costAgg.get(product.id);
-    const hasReliableCost = Boolean(agg && agg.totalQty > 0);
+    const hasMovementCost = Boolean(agg && agg.totalQty > 0);
+    const hasFallbackCost = product.cost_price !== null && product.cost_price !== undefined;
+    const hasReliableCost = hasMovementCost || hasFallbackCost;
 
-    const avgUnitCost = hasReliableCost
+    const avgUnitCost = hasMovementCost
       ? Math.round((agg.totalCostWeighted / agg.totalQty) * 10000) / 10000
-      : null;
+      : hasFallbackCost
+        ? Math.round(Number(product.cost_price) * 10000) / 10000
+        : null;
     const totalValue = hasReliableCost
       ? Math.round(currentQty * avgUnitCost * 100) / 100
       : null;

@@ -126,7 +126,7 @@ describe('Inventory Management Module — Comprehensive Integration Suite', () =
   });
 
   it('1 & 2. Enforces business-level and warehouse-level stock isolation', async () => {
-    const prodA = await Product.create({ business_id: bizA.id, name: 'BizA Item', unit_price: 100, track_inventory: true });
+    const prodA = await Product.create({ business_id: bizA.id, name: 'BizA Item', selling_price: 100, track_inventory: true });
     await request(tokenA, 'POST', `/businesses/${bizA.id}/stock/in`, {
       warehouse_id: whA1.id,
       product_id: prodA.id,
@@ -151,7 +151,7 @@ describe('Inventory Management Module — Comprehensive Integration Suite', () =
   });
 
   it('3 & 4. Records opening stock and prevents duplicate opening stock', async () => {
-    const prod = await Product.create({ business_id: bizA.id, name: 'Opening Prod', unit_price: 50, track_inventory: true });
+    const prod = await Product.create({ business_id: bizA.id, name: 'Opening Prod', selling_price: 50, track_inventory: true });
 
     const r1 = await request(tokenA, 'POST', `/businesses/${bizA.id}/stock/opening`, {
       warehouse_id: whA1.id,
@@ -173,7 +173,7 @@ describe('Inventory Management Module — Comprehensive Integration Suite', () =
   });
 
   it('5, 6, 7 & 16. Supports stock in, stock out, adjustments, and fractional quantities', async () => {
-    const prod = await Product.create({ business_id: bizA.id, name: 'Bulk Sugar', unit: 'kg', unit_price: 60, track_inventory: true });
+    const prod = await Product.create({ business_id: bizA.id, name: 'Bulk Sugar', unit: 'kg', selling_price: 60, track_inventory: true });
 
     const rIn = await request(tokenA, 'POST', `/businesses/${bizA.id}/stock/in`, {
       warehouse_id: whA1.id,
@@ -212,7 +212,7 @@ describe('Inventory Management Module — Comprehensive Integration Suite', () =
   });
 
   it('8, 9 & 10. Handles warehouse transfers, partial receiving, and transfer cancellation', async () => {
-    const prod = await Product.create({ business_id: bizA.id, name: 'Transfer Item', unit_price: 80, track_inventory: true });
+    const prod = await Product.create({ business_id: bizA.id, name: 'Transfer Item', selling_price: 80, track_inventory: true });
     await request(tokenA, 'POST', `/businesses/${bizA.id}/stock/in`, {
       warehouse_id: whA1.id,
       product_id: prod.id,
@@ -252,7 +252,7 @@ describe('Inventory Management Module — Comprehensive Integration Suite', () =
   });
 
   it('11, 12, 13, 14 & 15. Handles invoice issuance, cancellation, idempotency, concurrency, and overselling', async () => {
-    const prod = await Product.create({ business_id: bizA.id, name: 'Invoice Race Item', unit_price: 100, track_inventory: true });
+    const prod = await Product.create({ business_id: bizA.id, name: 'Invoice Race Item', selling_price: 100, track_inventory: true });
     await request(tokenA, 'POST', `/businesses/${bizA.id}/stock/in`, {
       warehouse_id: whA1.id,
       product_id: prod.id,
@@ -302,7 +302,7 @@ describe('Inventory Management Module — Comprehensive Integration Suite', () =
   });
 
   it('17 & 18. Rejects inactive warehouses and preserves historical stock for deleted/inactive products', async () => {
-    const prod = await Product.create({ business_id: bizA.id, name: 'SoftDelete Prod', unit_price: 40, track_inventory: true });
+    const prod = await Product.create({ business_id: bizA.id, name: 'SoftDelete Prod', selling_price: 40, track_inventory: true });
 
     const rInact = await request(tokenA, 'POST', `/businesses/${bizA.id}/stock/in`, {
       warehouse_id: whAInactive.id,
@@ -330,7 +330,8 @@ describe('Inventory Management Module — Comprehensive Integration Suite', () =
     const prodRes = await request(tokenA, 'POST', `/businesses/${bizA.id}/products`, {
       name: 'Consulting Service',
       sku: '',
-      unit_price: 500,
+      selling_price: 500,
+      cost_price: 300,
       tax_rate: 18,
     });
     assert.equal(prodRes.status, 201);

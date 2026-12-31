@@ -23,7 +23,9 @@ import './ProductsPage.css';
 const EMPTY_FORM = {
   name: '',
   description: '',
-  unit_price: '',
+  selling_price: '',
+  cost_price: '',
+  mrp: '',
   tax_rate: '0',
   unit: 'pcs',
   track_inventory: false,
@@ -96,7 +98,9 @@ export default function ProductsPage() {
     setForm({
       name: p.name,
       description: p.description || '',
-      unit_price: p.unit_price,
+      selling_price: p.selling_price ?? '',
+      cost_price: p.cost_price ?? '',
+      mrp: p.mrp ?? '',
       tax_rate: p.tax_rate,
       unit: p.unit || 'pcs',
       track_inventory: Boolean(p.track_inventory),
@@ -132,8 +136,14 @@ export default function ProductsPage() {
 
   const handleSave = async (e) => {
     e.preventDefault();
+    if (form.cost_price === '' || form.cost_price === null || Number(form.cost_price) < 0) {
+      dispatch(addToast({ type: 'error', message: 'Please enter a valid cost price.' }));
+      return;
+    }
     const payload = {
       ...form,
+      cost_price: form.cost_price,
+      mrp: form.mrp === '' || form.mrp === null ? null : form.mrp,
       track_inventory: Boolean(form.track_inventory),
       low_stock_threshold: form.track_inventory ? (parseFloat(form.low_stock_threshold) || 0) : 0,
     };
@@ -210,12 +220,12 @@ export default function ProductsPage() {
       render: (p) => p.unit || 'pcs',
     },
     {
-      key: 'unit_price',
-      header: 'Price',
+      key: 'selling_price',
+      header: 'Selling Price',
       width: '16%',
       align: 'right',
       price: true,
-      render: (p) => formatCurrency(p.unit_price, activeBusiness?.currency),
+      render: (p) => formatCurrency(p.selling_price, activeBusiness?.currency),
     },
     {
       key: 'tax_rate',
@@ -373,37 +383,66 @@ export default function ProductsPage() {
               onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
             />
           </FormField>
-          <FormField label="Unit">
-            <InputField
-              id="p-unit"
-              name="unit"
-              placeholder="pcs"
-              value={form.unit}
-              onChange={(e) => setForm((f) => ({ ...f, unit: e.target.value }))}
-            />
-          </FormField>
           <div className="form-grid-2">
-            <FormField label="Unit price" required>
+            <FormField label="Cost price" required>
+              <InputField
+                id="p-cost-price"
+                type="number"
+                name="cost_price"
+                min="0"
+                step="any"
+                required
+                placeholder="0.00"
+                value={form.cost_price}
+                onChange={(e) => setForm((f) => ({ ...f, cost_price: e.target.value }))}
+              />
+            </FormField>
+            <FormField label="Selling price" required>
               <InputField
                 id="p-price"
                 type="number"
-                name="unit_price"
+                name="selling_price"
+                min="0"
+                step="any"
                 placeholder="0.00"
-                value={form.unit_price}
-                onChange={(e) => setForm((f) => ({ ...f, unit_price: e.target.value }))}
-              />
-            </FormField>
-            <FormField label="Tax rate %" helper="e.g. 18 for 18% GST">
-              <InputField
-                id="p-tax"
-                type="number"
-                name="tax_rate"
-                placeholder="0"
-                value={form.tax_rate}
-                onChange={(e) => setForm((f) => ({ ...f, tax_rate: e.target.value }))}
+                value={form.selling_price}
+                onChange={(e) => setForm((f) => ({ ...f, selling_price: e.target.value }))}
               />
             </FormField>
           </div>
+          <div className="form-grid-2">
+            <FormField label="MRP (optional)">
+              <InputField
+                id="p-mrp"
+                type="number"
+                name="mrp"
+                min="0"
+                step="any"
+                placeholder="0.00"
+                value={form.mrp}
+                onChange={(e) => setForm((f) => ({ ...f, mrp: e.target.value }))}
+              />
+            </FormField>
+            <FormField label="Unit">
+              <InputField
+                id="p-unit"
+                name="unit"
+                placeholder="pcs"
+                value={form.unit}
+                onChange={(e) => setForm((f) => ({ ...f, unit: e.target.value }))}
+              />
+            </FormField>
+          </div>
+          <FormField label="Tax rate %" helper="e.g. 18 for 18% GST">
+            <InputField
+              id="p-tax"
+              type="number"
+              name="tax_rate"
+              placeholder="0"
+              value={form.tax_rate}
+              onChange={(e) => setForm((f) => ({ ...f, tax_rate: e.target.value }))}
+            />
+          </FormField>
           <FormField label="Description (optional)">
             <InputField
               textarea

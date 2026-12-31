@@ -395,7 +395,8 @@ export default function CreateInvoicePage() {
           product_id: selection.id,
           item_name: selection.name,
           description: selection.description || updated[index].description || '',
-          unit_price: selection.unit_price != null ? selection.unit_price : updated[index].unit_price,
+          unit_price:
+            selection.selling_price != null ? selection.selling_price : updated[index].unit_price,
           tax_rate: selection.tax_rate != null ? selection.tax_rate : updated[index].tax_rate,
         };
         return updated;

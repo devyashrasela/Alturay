@@ -181,7 +181,7 @@ exports.listStock = async (req, res, next) => {
 
     const { count, rows: products } = await Product.findAndCountAll({
       where: productWhere,
-      attributes: ['id', 'name', 'sku', 'unit', 'unit_price', 'low_stock_threshold', 'is_active', 'track_inventory'],
+      attributes: ['id', 'name', 'sku', 'unit', 'selling_price', 'cost_price', 'mrp', 'low_stock_threshold', 'is_active', 'track_inventory'],
       limit: parsedLimit,
       offset,
       order: [['name', 'ASC']],
@@ -252,7 +252,7 @@ exports.getProductStock = async (req, res, next) => {
   try {
     const product = await Product.findOne({
       where: { id: req.params.productId, business_id: req.businessId },
-      attributes: ['id', 'name', 'sku', 'unit', 'unit_price', 'low_stock_threshold', 'is_active', 'track_inventory'],
+      attributes: ['id', 'name', 'sku', 'unit', 'selling_price', 'cost_price', 'mrp', 'low_stock_threshold', 'is_active', 'track_inventory'],
     });
 
     if (!product) {
@@ -335,7 +335,7 @@ exports.getWarehouseStock = async (req, res, next) => {
           model: Product,
           as: 'product',
           where: productWhere,
-          attributes: ['id', 'name', 'sku', 'unit', 'unit_price', 'low_stock_threshold', 'is_active', 'track_inventory'],
+          attributes: ['id', 'name', 'sku', 'unit', 'selling_price', 'cost_price', 'mrp', 'low_stock_threshold', 'is_active', 'track_inventory'],
         },
       ],
       limit: parsedLimit,

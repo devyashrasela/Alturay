@@ -76,7 +76,20 @@ export default function StockOperationsPage() {
   const [recordBulkStock, { isLoading: submitting }] = useRecordBulkStockMutation();
 
   const updateLine = (idx, field, val) => {
-    setLines((prev) => prev.map((l, i) => (i === idx ? { ...l, [field]: val } : l)));
+    setLines((prev) =>
+      prev.map((l, i) => {
+        if (i !== idx) return l;
+        if (field === 'product_id') {
+          const prod = val ? productById.get(val) : null;
+          return {
+            ...l,
+            product_id: val,
+            unit_cost: prod?.cost_price != null ? String(prod.cost_price) : '',
+          };
+        }
+        return { ...l, [field]: val };
+      })
+    );
   };
 
   const handleSubmit = async (e) => {
