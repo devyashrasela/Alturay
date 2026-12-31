@@ -581,36 +581,103 @@ export default function RightDock({
           )}
 
           {/* Product Details */}
-          {type === 'product' && data && (
+          {type === 'product' && data && (() => {
+            const currency = data.business?.currency;
+            const sellingPrice = Number(data.selling_price ?? 0);
+            const hasCost = data.cost_price !== null && data.cost_price !== undefined;
+            const costPrice = hasCost ? Number(data.cost_price) : null;
+            const profitPerUnit = hasCost ? sellingPrice - costPrice : null;
+            const profitMarginPct =
+              hasCost && sellingPrice > 0 ? (profitPerUnit / sellingPrice) * 100 : null;
+            const markupPct = hasCost && costPrice > 0 ? (profitPerUnit / costPrice) * 100 : null;
+            const taxRate = Number(data.tax_rate ?? 0);
+            const priceWithTax = taxRate > 0 ? sellingPrice * (1 + taxRate / 100) : null;
+            const hasMrp = data.mrp !== null && data.mrp !== undefined;
+            const mrpValue = hasMrp ? Number(data.mrp) : null;
+            const discountOffMrpPct =
+              hasMrp && mrpValue > sellingPrice && mrpValue > 0
+                ? ((mrpValue - sellingPrice) / mrpValue) * 100
+                : null;
+            const stockRetailValue = totalQuantity * sellingPrice;
+            const potentialProfit = hasCost ? totalQuantity * profitPerUnit : null;
+
+            return (
             <div className="dock-product">
               <div className="mini">
                 <h4>{data.name}</h4>
                 <div className="kv">
+                  <span>Status</span>
+                  <span style={{ color: data.is_active === false ? 'var(--danger)' : 'var(--good)', fontWeight: 500 }}>
+                    {data.is_active === false ? 'Inactive' : 'Active'}
+                  </span>
+                </div>
+                <div className="kv">
                   <span>Selling price</span>
                   <span style={{ fontWeight: 600, fontSize: 15 }}>
-                    {formatCurrency(data.selling_price, data.business?.currency)}
+                    {formatCurrency(sellingPrice, currency)}
                   </span>
                 </div>
                 <div className="kv">
                   <span>Cost price</span>
                   <span>
-                    {data.cost_price != null
-                      ? formatCurrency(data.cost_price, data.business?.currency)
-                      : '—'}
+                    {hasCost ? formatCurrency(costPrice, currency) : '—'}
                   </span>
                 </div>
                 <div className="kv">
                   <span>MRP</span>
                   <span>
-                    {data.mrp != null
-                      ? formatCurrency(data.mrp, data.business?.currency)
-                      : '—'}
+                    {hasMrp ? formatCurrency(mrpValue, currency) : '—'}
                   </span>
                 </div>
+                {discountOffMrpPct !== null && (
+                  <div className="kv">
+                    <span>Discount off MRP</span>
+                    <span>{discountOffMrpPct.toFixed(1)}%</span>
+                  </div>
+                )}
+                {profitPerUnit !== null && (
+                  <div className="kv">
+                    <span>Profit per unit</span>
+                    <span
+                      style={{
+                        fontWeight: 600,
+                        color: profitPerUnit >= 0 ? 'var(--good)' : 'var(--danger)',
+                      }}
+                    >
+                      {profitPerUnit >= 0 ? '+' : ''}
+                      {formatCurrency(profitPerUnit, currency)}
+                    </span>
+                  </div>
+                )}
+                {profitMarginPct !== null && (
+                  <div className="kv">
+                    <span>Profit margin</span>
+                    <span
+                      style={{
+                        fontWeight: 600,
+                        color: profitMarginPct >= 0 ? 'var(--good)' : 'var(--danger)',
+                      }}
+                    >
+                      {profitMarginPct.toFixed(1)}%
+                    </span>
+                  </div>
+                )}
+                {markupPct !== null && (
+                  <div className="kv">
+                    <span>Markup</span>
+                    <span>{markupPct.toFixed(1)}%</span>
+                  </div>
+                )}
                 <div className="kv">
                   <span>Tax rate</span>
-                  <span>{data.tax_rate}%</span>
+                  <span>{taxRate}%</span>
                 </div>
+                {priceWithTax !== null && (
+                  <div className="kv">
+                    <span>Price with tax</span>
+                    <span>{formatCurrency(priceWithTax, currency)}</span>
+                  </div>
+                )}
                 <div className="kv">
                   <span>SKU</span>
                   <span>{data.sku || '—'}</span>
@@ -619,6 +686,14 @@ export default function RightDock({
                   <span>Unit</span>
                   <span>{data.unit || 'pcs'}</span>
                 </div>
+                {data.track_inventory && (
+                  <div className="kv">
+                    <span>Low-stock threshold</span>
+                    <span>
+                      {Number(data.low_stock_threshold ?? 0)} {data.unit || 'pcs'}
+                    </span>
+                  </div>
+                )}
               </div>
 
               {data.description && (
@@ -657,10 +732,28 @@ export default function RightDock({
                       <span>Total amount invested</span>
                       <span style={{ fontWeight: 600 }}>
                         {totalInvested !== null
-                          ? formatCurrency(totalInvested, data.business?.currency)
+                          ? formatCurrency(totalInvested, currency)
                           : '— (Unvalued)'}
                       </span>
                     </div>
+                    <div className="kv">
+                      <span>Stock retail value</span>
+                      <span>{formatCurrency(stockRetailValue, currency)}</span>
+                    </div>
+                    {potentialProfit !== null && (
+                      <div className="kv">
+                        <span>Potential profit</span>
+                        <span
+                          style={{
+                            fontWeight: 600,
+                            color: potentialProfit >= 0 ? 'var(--good)' : 'var(--danger)',
+                          }}
+                        >
+                          {potentialProfit >= 0 ? '+' : ''}
+                          {formatCurrency(potentialProfit, currency)}
+                        </span>
+                      </div>
+                    )}
                   </>
                 )}
               </div>
@@ -811,7 +904,8 @@ export default function RightDock({
                 </div>
               )}
             </div>
-          )}
+            );
+          })()}
 
           {type === 'transfer' && transferData && (
             <div className="dock-product">
