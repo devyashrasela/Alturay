@@ -89,6 +89,12 @@
   background: var(--hover);
 }
 
+.tr-action-note {
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
 @media (max-width: 640px) {
   .transfers-page .ph {
     flex-direction: column;

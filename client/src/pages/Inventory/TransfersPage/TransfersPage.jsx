@@ -162,6 +162,16 @@ export default function TransfersPage() {
                     Cancel
                   </button>
                 )}
+                {tr.status === 'completed' && (
+                  <span className="tr-action-note">
+                    {tr.completed_at
+                      ? `Received on ${formatDate(tr.completed_at)}`
+                      : 'All items received'}
+                  </span>
+                )}
+                {tr.status === 'cancelled' && (
+                  <span className="tr-action-note">No actions available</span>
+                )}
               </DataTable.RowActions>
             ),
           },
