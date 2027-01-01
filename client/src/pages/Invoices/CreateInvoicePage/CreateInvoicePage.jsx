@@ -9,7 +9,7 @@ import {
 } from '../../../store/api/invoiceApi';
 import { useGetProductsQuery } from '../../../store/api/productApi';
 import { useGetWarehousesQuery } from '../../../store/api/warehouseApi';
-import { useGetWarehouseStockQuery } from '../../../store/api/inventoryApi';
+import { useGetStockQuery } from '../../../store/api/inventoryApi';
 import { addToast } from '../../../store/slices/uiSlice';
 import { usePermissions } from '../../../hooks/usePermissions';
 import Card from '../../../components/ui/Card/Card';
@@ -17,7 +17,6 @@ import Button from '../../../components/ui/Button/Button';
 import FormField from '../../../components/ui/FormField/FormField';
 import InputField from '../../../components/ui/Input/InputField';
 import SelectDropdown from '../../../components/ui/Select/SelectDropdown/SelectDropdown';
-import SearchableSelectDropdown from '../../../components/ui/Select/SearchableSelectDropdown/SearchableSelectDropdown';
 import SearchableProductDropdown from '../../../components/ui/Select/SearchableProductDropdown/SearchableProductDropdown';
 import CalendarDatePicker from '../../../components/ui/CalendarDatePicker/CalendarDatePicker';
 import SearchableStateDropdown from '../../../components/ui/Select/SearchableStateDropdown/SearchableStateDropdown';
@@ -240,11 +239,29 @@ export default function CreateInvoicePage() {
     }
   }, [existingInvoice, isEditMode, dispatch, navigate, can, currentUser]);
 
-  const activeWarehouseId = form.warehouse_id || (!isEditMode ? (warehouses.find((w) => w.is_default)?.id || warehouses[0]?.id || '') : '');
+  /**
+   * Scenario 1 — Central Store + Storage Godowns:
+   * New invoices/bills always bill from the business's default warehouse ("Main Store").
+   * Other active warehouses serve as storage godowns and replenish Main Store via transfers.
+   * In edit mode, preserve the existing invoice's warehouse_id if set.
+   */
+  const mainWarehouse = useMemo(
+    () => warehouses.find((w) => w.is_default) || warehouses[0] || null,
+    [warehouses]
+  );
+  const activeWarehouseId = isEditMode
+    ? form.warehouse_id || mainWarehouse?.id || ''
+    : mainWarehouse?.id || '';
+  const activeWarehouse = useMemo(
+    () => warehouses.find((w) => w.id === activeWarehouseId) || mainWarehouse,
+    [warehouses, activeWarehouseId, mainWarehouse]
+  );
 
-  const { data: warehouseStockData } = useGetWarehouseStockQuery(
-    { businessId: activeBusinessId, warehouseId: activeWarehouseId, limit: 200 },
-    { skip: !activeBusinessId || !activeWarehouseId }
+  // Single query fetches per-warehouse stock for all tracked products so we can both
+  // validate Main Store stock and tell the user which storage godowns hold stock.
+  const { data: allStockData } = useGetStockQuery(
+    { businessId: activeBusinessId, limit: 200 },
+    { skip: !activeBusinessId }
   );
 
   const productById = useMemo(
@@ -257,14 +274,52 @@ export default function CreateInvoicePage() {
     [items]
   );
 
-  const availByProductId = useMemo(() => {
+  /**
+   * Scenario 1 Stock Availability Algorithm:
+   * Maps each tracked product ID -> { mainAvail, otherWarehouses } where:
+   *  - mainAvail: available_quantity in the billing warehouse (Main Store)
+   *  - otherWarehouses: active storage warehouses with available_quantity > 0,
+   *    sorted descending by available quantity so the best replenishment source appears first.
+   */
+  const stockInfoByProductId = useMemo(() => {
     const map = new Map();
-    const list = warehouseStockData?.data?.stock || [];
-    for (const row of list) {
-      if (row?.product?.id) map.set(row.product.id, row.available_quantity);
+    const list = allStockData?.data?.stock || [];
+    for (const entry of list) {
+      const pid = entry?.product?.id;
+      if (!pid) continue;
+
+      const whRows = entry.warehouses || [];
+      let mainAvail = 0;
+      const otherWarehouses = [];
+
+      for (const wRow of whRows) {
+        const avail = Number(wRow.available_quantity || 0);
+        if (wRow.warehouse_id === activeWarehouseId) {
+          mainAvail = avail;
+        } else if (avail > 0 && wRow.warehouse?.is_active !== false) {
+          otherWarehouses.push({
+            id: wRow.warehouse_id,
+            name: wRow.warehouse?.name || 'Storage',
+            code: wRow.warehouse?.code || '',
+            available: avail,
+          });
+        }
+      }
+
+      otherWarehouses.sort((a, b) => b.available - a.available);
+      map.set(pid, { mainAvail, otherWarehouses });
     }
     return map;
-  }, [warehouseStockData]);
+  }, [allStockData, activeWarehouseId]);
+
+  const formatOtherWarehousesHint = (otherWarehouses, unit = 'pcs') => {
+    const top = otherWarehouses
+      .slice(0, 2)
+      .map((w) => `${w.code || w.name} (${w.available} ${unit})`)
+      .join(', ');
+    const remaining = otherWarehouses.length - 2;
+    return remaining > 0 ? `${top} +${remaining} more` : top;
+  };
 
   const totals = calculateInvoiceTotals(items, {
     discount_amount: form.discount_amount,
@@ -442,13 +497,23 @@ export default function CreateInvoicePage() {
     for (const it of items) {
       const prod = it.product_id ? productById.get(it.product_id) : null;
       if (!prod?.track_inventory || !activeWarehouseId) continue;
-      const avail = availByProductId.get(prod.id) ?? 0;
+      const stockInfo = stockInfoByProductId.get(prod.id);
+      const avail = stockInfo ? stockInfo.mainAvail : 0;
+      const otherWarehouses = stockInfo ? stockInfo.otherWarehouses : [];
       const qty = parseFloat(it.quantity) || 0;
+      const unit = prod.unit || 'pcs';
+      const mainName = activeWarehouse?.name || 'Main Store';
+
+      // Prevent billing beyond Main Store stock; tell user which storage godown(s) have stock.
       if (qty > avail) {
+        const locationNote =
+          otherWarehouses.length > 0
+            ? `Available in: ${formatOtherWarehousesHint(otherWarehouses, unit)}.`
+            : 'Out of stock across all warehouses.';
         dispatch(
           addToast({
             type: 'error',
-            message: `Insufficient stock for "${prod.name}". Available: ${avail} ${prod.unit || 'pcs'}, Requested: ${qty}.`,
+            message: `Insufficient stock in ${mainName} for "${prod.name}" (Avail: ${avail} ${unit}). ${locationNote}`,
           })
         );
         return;
@@ -636,23 +701,21 @@ export default function CreateInvoicePage() {
               {!isBill ? 'Customer Details *' : 'Customer / Vendor Details'}
             </h3>
             <div className="form-stack">
-              <FormField label="Warehouse" htmlFor="inv-warehouse" helper="Required when issuing invoices with tracked inventory products.">
-                <SearchableSelectDropdown
-                  id="inv-warehouse"
-                  value={activeWarehouseId}
-                  onChange={(val) => setForm((f) => ({ ...f, warehouse_id: val }))}
-                  options={[
-                    { value: '', label: 'None (no warehouse)' },
-                    ...warehouses.map((wh) => ({
-                      value: wh.id,
-                      label: `${wh.name} (${wh.code})${wh.is_default ? ' — Default' : ''}`,
-                    })),
-                  ]}
-                  placeholder="Select warehouse..."
-                  searchPlaceholder="Search warehouses..."
-                  clearable
-                />
-              </FormField>
+              {/* Scenario 1: Read-only Main Store indicator (no manual warehouse selection needed) */}
+              {activeWarehouse && (
+                <FormField
+                  label="Billing Store"
+                  helper="Bills always deduct from your Main Store. Other warehouses are used for storage."
+                >
+                  <div className="inv-warehouse-readonly">
+                    <span>
+                      {activeWarehouse.name}
+                      {activeWarehouse.code ? ` (${activeWarehouse.code})` : ''}
+                    </span>
+                    <span className="inv-warehouse-readonly__badge">Main Store</span>
+                  </div>
+                </FormField>
+              )}
 
               <FormField
                 label="Customer"
@@ -824,7 +887,10 @@ export default function CreateInvoicePage() {
               const calc = totals.items[i] || {};
               const prod = item.product_id ? productById.get(item.product_id) : null;
               const showStockHint = Boolean(prod?.track_inventory && activeWarehouseId);
-              const avail = showStockHint ? (availByProductId.get(prod.id) ?? 0) : 0;
+              const stockInfo = showStockHint ? stockInfoByProductId.get(prod.id) : null;
+              const avail = stockInfo ? stockInfo.mainAvail : 0;
+              const otherWarehouses = stockInfo ? stockInfo.otherWarehouses : [];
+              const unit = prod?.unit || 'pcs';
               const qtyNum = parseFloat(item.quantity) || 0;
               const over = showStockHint && qtyNum > avail;
 
@@ -940,7 +1006,11 @@ export default function CreateInvoicePage() {
                   {showStockHint && (
                     <div className="inv-item-stock-row">
                       <span className={`inv-stock-hint ${over ? 'is-over' : ''}`}>
-                        Avail: {avail} {prod.unit || 'pcs'}
+                        {over
+                          ? otherWarehouses.length > 0
+                            ? `Main: ${avail} ${unit} · In ${formatOtherWarehousesHint(otherWarehouses, unit)}`
+                            : `Main: ${avail} ${unit} · Out of stock everywhere`
+                          : `Avail: ${avail} ${unit}`}
                       </span>
                     </div>
                   )}
