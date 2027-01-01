@@ -114,7 +114,12 @@ export default function TransfersPage() {
       width: canManage ? '18%' : '20%',
       render: (tr) => {
         const raw = tr.createdAt || tr.created_at;
-        return raw ? formatDate(raw) : '—';
+        if (!raw) return '—';
+        const time = new Date(raw).toLocaleTimeString([], {
+          hour: '2-digit',
+          minute: '2-digit',
+        });
+        return `${formatDate(raw)}, ${time}`;
       },
     },
     ...(canManage
