@@ -627,6 +627,19 @@ export default function CreateInvoicePage() {
           <p className="page-header__sub">for {activeBusiness?.name}</p>
         </div>
         <div className="page-header__actions">
+          {/* Scenario 1: Read-only Main Store indicator beside Cancel */}
+          {activeWarehouse && (
+            <div
+              className="inv-warehouse-readonly"
+              title="Bills always deduct from your Main Store. Other warehouses are used for storage."
+            >
+              <span>
+                {activeWarehouse.name}
+                {activeWarehouse.code ? ` (${activeWarehouse.code})` : ''}
+              </span>
+              <span className="inv-warehouse-readonly__badge">Main Store</span>
+            </div>
+          )}
           <button
             type="button"
             className="btn btn--secondary btn--md"
@@ -701,22 +714,6 @@ export default function CreateInvoicePage() {
               {!isBill ? 'Customer Details *' : 'Customer / Vendor Details'}
             </h3>
             <div className="form-stack">
-              {/* Scenario 1: Read-only Main Store indicator (no manual warehouse selection needed) */}
-              {activeWarehouse && (
-                <FormField
-                  label="Billing Store"
-                  helper="Bills always deduct from your Main Store. Other warehouses are used for storage."
-                >
-                  <div className="inv-warehouse-readonly">
-                    <span>
-                      {activeWarehouse.name}
-                      {activeWarehouse.code ? ` (${activeWarehouse.code})` : ''}
-                    </span>
-                    <span className="inv-warehouse-readonly__badge">Main Store</span>
-                  </div>
-                </FormField>
-              )}
-
               <FormField
                 label="Customer"
                 required={!isBill}
