@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useMemo } from 'react';
-import { Search, ChevronDown, Check, Plus } from 'lucide-react';
+import { Search, ChevronDown, Check, Plus, Phone, Mail, MapPin } from 'lucide-react';
 import { useGetCustomersQuery } from '../../../store/api/customerApi';
 import CustomerModal from '../CustomerModal/CustomerModal';
 import Button from '../../ui/Button/Button';
@@ -89,13 +89,26 @@ export default function CustomerSelectDropdown({
             </div>
             {(selectedCustomer.phone || selectedCustomer.email) && (
               <div className="customer-selected-card__details">
-                {selectedCustomer.phone && <span>📞 {selectedCustomer.phone} </span>}
-                {selectedCustomer.email && <span>✉️ {selectedCustomer.email}</span>}
+                {selectedCustomer.phone && (
+                  <span className="customer-selected-card__detail-item">
+                    <Phone size={13} aria-hidden="true" />
+                    <span>{selectedCustomer.phone}</span>
+                  </span>
+                )}
+                {selectedCustomer.email && (
+                  <span className="customer-selected-card__detail-item">
+                    <Mail size={13} aria-hidden="true" />
+                    <span>{selectedCustomer.email}</span>
+                  </span>
+                )}
               </div>
             )}
             {formatAddress(selectedCustomer) && (
               <div className="customer-selected-card__details" style={{ color: 'var(--muted)' }}>
-                📍 {formatAddress(selectedCustomer)}
+                <span className="customer-selected-card__detail-item">
+                  <MapPin size={13} aria-hidden="true" />
+                  <span>{formatAddress(selectedCustomer)}</span>
+                </span>
               </div>
             )}
           </div>
