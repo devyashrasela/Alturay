@@ -171,10 +171,25 @@
 }
 
 .customer-selected-card__details {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
   font-size: 12.5px;
   color: var(--color-text-secondary, var(--text-2));
-  margin-top: 3px;
+  margin-top: 4px;
   line-height: 1.4;
+}
+
+.customer-selected-card__detail-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.customer-selected-card__detail-item svg {
+  flex-shrink: 0;
+  color: var(--muted);
 }
 
 .customer-selected-card__actions {

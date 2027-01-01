@@ -733,33 +733,6 @@ export default function CreateInvoicePage() {
                 />
               </FormField>
 
-              {/* Read-only customer details badge automatically populated from database */}
-              {selectedCustomer && (
-                <div
-                  style={{
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: 3,
-                    padding: '8px 12px',
-                    borderRadius: 'var(--radius-md, 6px)',
-                    background: 'transparent',
-                    border: '1px solid var(--color-border)',
-                    fontSize: 12,
-                  }}
-                >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span style={{ fontWeight: 600, color: 'var(--color-text-primary)' }}>{selectedCustomer.name}</span>
-                    {selectedCustomer.phone && <span style={{ color: 'var(--color-text-muted)' }}>{selectedCustomer.phone}</span>}
-                  </div>
-                  {selectedCustomer.email && (
-                    <span style={{ color: 'var(--color-primary)' }}>{selectedCustomer.email}</span>
-                  )}
-                  {selectedCustomer.formatted_address && (
-                    <span style={{ color: 'var(--color-text-muted)', fontSize: 11 }}>{selectedCustomer.formatted_address}</span>
-                  )}
-                </div>
-              )}
-
               {isBill && !selectedCustomer && (
                 <>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '2px 0' }}>
